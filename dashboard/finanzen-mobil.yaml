@@ -1,0 +1,1389 @@
+# Finanzen mobil (Sections-Layout, einspaltig fürs Handy). In HA: Einstellungen → Dashboards → Dashboard hinzufügen (URL: finanzen-mobil),
+# dann „Rohkonfigurationseditor“ öffnen und den Inhalt dieser Datei einfügen.
+# Zusätzlich nötig: www/finanzen-mobil-nav.js und www/finanzen-grid-card-q.js als Ressourcen (siehe README).
+# Konten (giro, gemeinschaft, tagesgeld) bei Bedarf anpassen.
+views:
+- icon: mdi:view-dashboard
+  max_columns: 2
+  path: uebersicht
+  sections:
+  - cards:
+    - heading: Kontostände
+      heading_style: title
+      icon: mdi:bank
+      type: heading
+    - entity: sensor.finanzen_pruefen
+      grid_options:
+        columns: 12
+      icon: mdi:tray-full
+      name: Umsätze zu prüfen
+      tap_action:
+        action: navigate
+        navigation_path: /finanzen-mobil/pruefen
+      type: tile
+    - content: '{% set fehlt = state_attr(''sensor.finanzen_gesamt'', ''ohne_saldo'') %}**Noch ohne Kontostand:** {{ fehlt | join('', '') }}.
+        Diese Konten fehlen in Gesamt und Prognose. Startwert unter **Erfassen → Kontostand setzen** hinterlegen.'
+      type: markdown
+      visibility:
+      - condition: template
+        value_template: '{{ state_attr(''sensor.finanzen_gesamt'', ''ohne_saldo'') | count > 0 }}'
+    - entity: sensor.finanzen_gesamt
+      grid_options:
+        columns: 12
+      icon: mdi:wallet
+      name: Liquidität gesamt
+      type: tile
+    - entity: sensor.finanzen_frei_verfuegbar
+      grid_options:
+        columns: 12
+      icon: mdi:cash-check
+      name: Frei verfügbar (Monat)
+      type: tile
+    - card:
+        entity: sensor.finanzen_saldo_giro
+        name: Girokonto
+        state_content:
+        - state
+        - stand
+        type: tile
+      grid_options:
+        columns: 12
+      konto: giro
+      type: custom:finanzen-konto-card
+    - card:
+        entity: sensor.finanzen_saldo_gemeinschaft
+        name: Gemeinschaftskonto
+        state_content:
+        - state
+        - stand
+        type: tile
+      grid_options:
+        columns: 12
+      konto: gemeinschaft
+      type: custom:finanzen-konto-card
+    - card:
+        entity: sensor.finanzen_saldo_tagesgeld
+        name: Tagesgeld
+        state_content:
+        - state
+        - stand
+        type: tile
+      grid_options:
+        columns: 12
+      konto: tagesgeld
+      type: custom:finanzen-konto-card
+    - card:
+        entity: sensor.finanzen_saldo_bargeld
+        icon: mdi:cash
+        name: Bargeld
+        state_content:
+        - state
+        - stand
+        type: tile
+      grid_options:
+        columns: 12
+      konto: bargeld
+      type: custom:finanzen-konto-card
+    type: grid
+  - cards:
+    - badges:
+      - icon: mdi:chevron-left
+        tap_action:
+          action: perform-action
+          perform_action: input_number.decrement
+          target:
+            entity_id: input_number.finanzen_monat_offset
+        text: Zurück
+        type: button
+      - icon: mdi:calendar-today
+        tap_action:
+          action: perform-action
+          data:
+            value: 0
+          perform_action: input_number.set_value
+          target:
+            entity_id: input_number.finanzen_monat_offset
+        text: Heute
+        type: button
+      - icon: mdi:chevron-right
+        tap_action:
+          action: perform-action
+          perform_action: input_number.increment
+          target:
+            entity_id: input_number.finanzen_monat_offset
+        text: Vor
+        type: button
+      heading: Monatsblick
+      heading_style: title
+      icon: mdi:calendar-month
+      type: heading
+    - content: '{% from ''finanzen.jinja'' import eur %}{% set s = ''sensor.finanzen_monat'' %}{% set off = state_attr(s, ''offset'') | int(0)
+        %}{% set g = state_attr(s, ''gruppen'') %}## {{ states(s) }}
+
+        {{ ''Rückblick'' if off < 0 else (''Prognose'' if off > 0 else ''Aktueller Monat'') }} · {{ state_attr(s, ''plan_quelle'') }}
+
+
+        <table style=''width:100%''><tr><th></th><th align=''right''>Plan</th><th align=''right''>Ist</th></tr><tr><td>Einnahmen</td><td align=''right''>{{
+        eur(state_attr(s, ''einnahmen'')) }}</td><td align=''right''>{{ eur(g.einnahme.ist) if g.einnahme is defined else ''–'' }}</td></tr><tr><td>Fixkosten
+        & Umbuchungen</td><td align=''right''>{{ eur(state_attr(s, ''fixkosten'')) }}</td><td></td></tr><tr><td><b>Frei verfügbar</b></td><td
+        align=''right''><b>{{ eur(state_attr(s, ''frei_verfuegbar'')) }}</b></td><td></td></tr><tr><td>Variable Ausgaben</td><td align=''right''>{{
+        eur(state_attr(s, ''variabel_plan'')) }}</td><td align=''right''>{{ eur(state_attr(s, ''variabel_ist'')) }}</td></tr><tr><td><b>Rest</b></td><td
+        align=''right''><b>{{ eur(state_attr(s, ''rest_nach_variabel'')) }}</b></td><td></td></tr></table>'
+      type: markdown
+    - content: '{% from ''finanzen.jinja'' import eur %}{% set sal = state_attr(''sensor.finanzen_monat'', ''salden'') %}{% set namen = state_attr(''sensor.finanzen_prognose'',
+        ''konten'') %}**Kontostände zum Monatsende**
+
+
+        {% if sal %}<table style=''width:100%''>{% for kid, wert in sal.konten.items() %}<tr><td>{{ namen[kid] if kid in namen else kid }}</td><td
+        align=''right''>{{ eur(wert) }}</td></tr>{% endfor %}<tr><td><b>Gesamt (bekannte Konten)</b></td><td align=''right''><b>{{ eur(sal.gesamt)
+        }}</b></td></tr></table>{% else %}Für diesen Monat liegen keine Kontostände vor.{% endif %}'
+      type: markdown
+    - content: '{% from ''finanzen.jinja'' import eur %}{% set g = state_attr(''sensor.finanzen_monat'', ''gruppen'') %}**Aufteilung nach Gruppen**
+        · {{ states(''sensor.finanzen_monat'') }}
+
+
+        <table style=''width:100%''><tr><th align=''left''>Gruppe</th><th align=''right''>Plan</th><th align=''right''>Ist</th></tr>{% for key
+        in [''einnahme'', ''fixkosten'', ''gk_umlage'', ''rueckstellung'', ''sparen'', ''kredit'', ''erstattung'', ''variabel''] %}{% if key in
+        g %}<tr><td>{{ g[key].name }}</td><td align=''right''>{{ eur(g[key].plan) }}</td><td align=''right''>{{ eur(g[key].ist) }}</td></tr>{%
+        endif %}{% endfor %}</table>'
+      type: markdown
+    type: grid
+  - cards:
+    - heading: Prognose
+      heading_style: title
+      icon: mdi:chart-line
+      type: heading
+    - apex_config:
+        chart:
+          height: 300
+        legend:
+          position: bottom
+          show: true
+        tooltip:
+          x:
+            format: MMM yyyy
+      graph_span: 37month
+      grid_options:
+        columns: full
+        rows: auto
+      header:
+        show: true
+        show_states: false
+        title: Kontostands-Prognose (36 Monate)
+      now:
+        label: Heute
+        show: true
+      series:
+      - color: '#4caf50'
+        data_generator: return entity.attributes.reihen.gesamt;
+        entity: sensor.finanzen_prognose_reihen
+        float_precision: 2
+        name: Gesamt (bekannte Konten)
+        opacity: 0.25
+        show:
+          in_header: false
+          legend_value: false
+        stroke_width: 3
+        type: area
+        unit: €
+      - color: '#2196f3'
+        data_generator: return entity.attributes.reihen.giro;
+        entity: sensor.finanzen_prognose_reihen
+        float_precision: 2
+        name: Girokonto
+        show:
+          in_header: false
+          legend_value: false
+        stroke_width: 2
+        unit: €
+      - color: '#795548'
+        data_generator: return entity.attributes.reihen.gemeinschaft;
+        entity: sensor.finanzen_prognose_reihen
+        float_precision: 2
+        name: Gemeinschaftskonto
+        show:
+          in_header: false
+          legend_value: false
+        stroke_width: 2
+        unit: €
+      - color: '#ff9800'
+        data_generator: return entity.attributes.reihen.tagesgeld;
+        entity: sensor.finanzen_prognose_reihen
+        float_precision: 2
+        name: Tagesgeld
+        show:
+          in_header: false
+          legend_value: false
+        stroke_width: 2
+        unit: €
+      span:
+        start: month
+      type: custom:apexcharts-card
+      yaxis:
+      - decimals: 2
+    column_span: 2
+    type: grid
+  title: Übersicht
+  type: sections
+- icon: mdi:pencil-plus
+  max_columns: 2
+  path: erfassen
+  sections:
+  - cards:
+    - heading: Umsatz erfassen
+      heading_style: title
+      icon: mdi:cash-plus
+      type: heading
+    - entities:
+      - entity: input_datetime.finanzen_buchung_datum
+        name: Datum
+      - entity: input_select.finanzen_buchung_art
+        name: Art
+      - entity: input_number.finanzen_buchung_betrag
+        name: Betrag
+      - entity: input_select.finanzen_buchung_konto
+        name: Konto
+      - entity: input_select.finanzen_buchung_kategorie
+        name: Kategorie
+      - entity: input_text.finanzen_buchung_text
+        name: Händler / Notiz
+      state_color: false
+      type: entities
+    - icon: mdi:check-circle
+      label: Buchen
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_formular_buchen
+      type: shortcut
+    type: grid
+  - cards:
+    - heading: Letzte Buchungen
+      heading_style: title
+      icon: mdi:format-list-bulleted
+      type: heading
+    - content: '{% from ''finanzen.jinja'' import eur %}{% set b = state_attr(''sensor.finanzen_buchungen'', ''buchungen'') or [] %}{% if b %}<table
+        style=''width:100%;border-collapse:collapse''>{% for x in b[:25] %}<tr><td>{{ x.datum[8:10] }}.{{ x.datum[5:7] }}.</td><td>{{ (x.gegenpartei
+        or ''–'')[:30] }}<br><small style=''opacity:.7''>{{ x.kategorie or ''zu prüfen'' }} · {{ x.konto }} · #{{ x.id }}</small></td><td align=''right''>{{
+        eur(x.betrag) }}</td></tr>{% endfor %}</table>{% else %}Noch keine Buchungen.{% endif %}'
+      type: markdown
+    type: grid
+  - cards:
+    - heading: Kategorie ändern
+      heading_style: title
+      icon: mdi:tag-edit
+      type: heading
+    - content: Die ID steht in der Liste Letzte Buchungen (#Nummer). Umsätze ohne Kategorie bearbeitest du im Reiter Prüfen. Mit Regel merken
+        gilt die Kategorie künftig für alle Umsätze dieser Gegenpartei. Fehlt eine passende Kategorie, unten Namen und Gruppe eintragen und Kategorie
+        anlegen tippen.
+      text_only: true
+      type: markdown
+    - entities:
+      - entity: input_number.finanzen_kategorie_buchung_id
+        name: Buchungs-ID
+      - entity: input_select.finanzen_buchung_kategorie
+        name: Neue Kategorie
+      - entity: input_boolean.finanzen_regel_merken
+        name: Regel merken
+      state_color: false
+      type: entities
+    - icon: mdi:content-save
+      label: Kategorie speichern
+      tap_action:
+        action: perform-action
+        confirmation:
+          text: Kategorie wirklich ändern?
+        perform_action: pyscript.finanzen_formular_kategorie
+      type: shortcut
+    - entities:
+      - entity: input_text.finanzen_neue_kategorie
+        name: Name der neuen Kategorie
+      - entity: input_select.finanzen_neue_kategorie_gruppe
+        name: Gruppe
+      state_color: false
+      title: Eigene Kategorie anlegen
+      type: entities
+    - icon: mdi:tag-plus
+      label: Kategorie anlegen
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_kategorie_anlegen
+      type: shortcut
+    type: grid
+  - cards:
+    - heading: Kontostand setzen
+      heading_style: title
+      icon: mdi:scale-balance
+      type: heading
+    - content: Setzt den heutigen Stand des gewählten Kontos als Startwert für die Prognose.
+      text_only: true
+      type: markdown
+    - entities:
+      - entity: input_select.finanzen_buchung_konto
+        name: Konto
+      - entity: input_number.finanzen_saldo_betrag
+        name: Kontostand heute
+      state_color: false
+      type: entities
+    - icon: mdi:content-save
+      label: Kontostand speichern
+      tap_action:
+        action: perform-action
+        confirmation:
+          text: Kontostand wirklich speichern?
+        perform_action: pyscript.finanzen_formular_saldo
+      type: shortcut
+    - heading: Kassensturz Bargeld / Karte
+      heading_style: subtitle
+      icon: mdi:cash-register
+      type: heading
+    - content: Konto wählen (Bargeld oder Karte), den gezählten Bestand eintragen und speichern. Eine Differenz wird als Sonstige Ausgaben gebucht;
+        die Kategorie lässt sich später ändern.
+      text_only: true
+      type: markdown
+    - entities:
+      - entity: input_select.finanzen_buchung_konto
+        name: Konto
+      - entity: input_number.finanzen_saldo_betrag
+        name: Gezählter Bestand
+      state_color: false
+      type: entities
+    - icon: mdi:check-circle
+      label: Kassensturz speichern
+      tap_action:
+        action: perform-action
+        confirmation:
+          text: Kassensturz wirklich buchen?
+        perform_action: pyscript.finanzen_formular_kassensturz
+      type: shortcut
+    type: grid
+  - cards:
+    - heading: Planwert korrigieren
+      heading_style: title
+      icon: mdi:table-edit
+      type: heading
+    - entities:
+      - entity: input_number.finanzen_plan_jahr
+        name: Jahr
+      - entity: input_number.finanzen_plan_monat
+        name: Monat
+      - entity: input_select.finanzen_plan_kategorie
+        name: Position
+      - entity: input_number.finanzen_plan_betrag
+        name: Neuer Monatsbetrag
+      - entity: input_boolean.finanzen_plan_bis_jahresende
+        name: Bis Jahresende
+      state_color: false
+      type: entities
+    - icon: mdi:content-save
+      label: Planwert speichern
+      tap_action:
+        action: perform-action
+        confirmation:
+          text: Planwert wirklich speichern?
+        perform_action: pyscript.finanzen_formular_planwert
+      type: shortcut
+    type: grid
+  title: Erfassen
+  type: sections
+- icon: mdi:tray-full
+  max_columns: 1
+  path: pruefen
+  sections:
+  - cards:
+    - entity: sensor.finanzen_pruefen
+      filter: true
+      grid_options:
+        columns: full
+      nav: tabs
+      pages: seiten
+      quelle: pruefen
+      service: pyscript.finanzen_pruefen_zuordnen
+      toggle:
+        key: gleiche
+        label: Gleiche Gegenpartei mit zuordnen
+      type: custom:finanzen-grid-card-q
+    type: grid
+  title: Prüfen
+  type: sections
+- icon: mdi:format-list-bulleted-type
+  max_columns: 1
+  path: umsaetze
+  sections:
+  - cards:
+    - entity: sensor.finanzen_umsaetze
+      filter: true
+      grid_options:
+        columns: full
+      konto_filter: true
+      nav: tabs
+      pages: seiten
+      quelle: umsaetze
+      service: pyscript.finanzen_umsatz_kategorie
+      type: custom:finanzen-grid-card-q
+    type: grid
+  title: Umsätze
+  type: sections
+- icon: mdi:calendar-week
+  max_columns: 1
+  path: wochen
+  sections:
+  - cards:
+    - heading: Wochenbudget & Ist
+      heading_style: title
+      icon: mdi:calendar-week
+      type: heading
+    - content: Plan = Monatsplan / 4,33. Das Ist ist aus den Buchungen vorbefüllt (Bargeld und Karte ohne Bankanbindung fehlen dort) und lässt
+        sich überschreiben; leeres Feld = zurück auf die Buchungen. Was in einer abgeschlossenen Woche übrig bleibt oder fehlt, verteilt sich
+        gleichmäßig auf die restlichen Wochen des Monats.
+      text_only: true
+      type: markdown
+    - columns:
+      - k: name
+        t: Kategorie
+      - fmt: eur
+        k: basis
+        t: Plan/Woche
+      - fmt: eur
+        k: budget
+        t: Budget
+      - edit: true
+        fmt: eur
+        k: ist
+        t: Ist
+      - color: diff
+        fmt: eur
+        k: diff
+        t: Rest
+      entity: sensor.finanzen_wochen
+      grid_options:
+        columns: full
+      nav: arrows
+      pages: seiten
+      service: pyscript.finanzen_wochen_ist
+      start: aktuell
+      type: custom:finanzen-grid-card
+    type: grid
+  - cards:
+    - heading: Monatsübersicht variabel
+      heading_style: title
+      icon: mdi:calendar-month
+      type: heading
+    - content: '{% from ''finanzen.jinja'' import eur2 %}{% set m = state_attr(''sensor.finanzen_wochen'', ''monat'') %}{% if m %}<table style=''width:100%;border-collapse:collapse''><tr><th
+        align=''left''>Kategorie</th><th align=''right''>Plan</th><th align=''right''>Ist</th><th align=''right''>Rest</th></tr>{% for z in m.zeilen
+        %}<tr><td>{{ z.name }}</td><td align=''right''>{{ eur2(z.plan) }}</td><td align=''right''>{{ eur2(z.ist) }}</td><td align=''right'' style=''color:var(--{{
+        ''error'' if z.rest < 0 else ''success'' }}-color)''>{{ eur2(z.rest) }}</td></tr>{% endfor %}<tr><td><b>Summe</b></td><td align=''right''><b>{{
+        eur2(m.summe.plan) }}</b></td><td align=''right''><b>{{ eur2(m.summe.ist) }}</b></td><td align=''right''><b>{{ eur2(m.summe.rest) }}</b></td></tr></table>{%
+        else %}Noch keine Daten.{% endif %}'
+      type: markdown
+    type: grid
+  title: Wochen
+  type: sections
+- icon: mdi:calendar-clock
+  max_columns: 2
+  path: tage
+  sections:
+  - cards:
+    - cards:
+      - badges:
+        - icon: mdi:chevron-left
+          tap_action:
+            action: perform-action
+            perform_action: input_number.decrement
+            target:
+              entity_id: input_number.finanzen_tag_offset
+          text: Zurück
+          type: button
+        - icon: mdi:calendar-today
+          tap_action:
+            action: perform-action
+            data:
+              value: 0
+            perform_action: input_number.set_value
+            target:
+              entity_id: input_number.finanzen_tag_offset
+          text: Heute
+          type: button
+        - icon: mdi:chevron-right
+          tap_action:
+            action: perform-action
+            perform_action: input_number.increment
+            target:
+              entity_id: input_number.finanzen_tag_offset
+          text: Vor
+          type: button
+        heading: Tagesvorschau
+        heading_style: title
+        icon: mdi:calendar-clock
+        type: heading
+      - entities:
+        - entity: input_select.finanzen_tag_konto
+          name: Konto
+        - entity: input_number.finanzen_tag_offset
+          name: Tage ab heute (negativ = zurück)
+        state_color: false
+        type: entities
+      - content: '{% from ''finanzen.jinja'' import eur %}{% set s = ''sensor.finanzen_tage'' %}{% set ids = state_attr(s, ''namen'') %}{% set
+          konto = states(''input_select.finanzen_tag_konto'') %}{% if ids and konto in ids %}{% set k = state_attr(s, ''konten'')[ids[konto]]
+          %}{% set i = (k.start + (states(''input_number.finanzen_tag_offset'') | int(0))) | int %}{% set heute = now().strftime(''%Y-%m-%d'')
+          %}{% set t0 = k.tage[i] %}**Kontostand am {{ t0.l }}{{ t0.d[:4] }}:** {{ eur(t0.s) }}
+
+
+          {% set ns = namespace(n=0) %}<table width=''100%'' style=''width:100%;border-collapse:collapse''>{% for t in k.tage[i:] %}{% if t.p
+          and ns.n < 12 %}{% set ns.n = ns.n + 1 %}<tr style=''background:var(--secondary-background-color)''><td><b>{{ t.l }}{% if t.d == heute
+          %} · Heute{% endif %}</b></td><td align=''right''><b>{{ eur(t.s) }}</b></td></tr>{% for p in t.p %}<tr><td>{{ p.t[:44] }}<br><small
+          style=''opacity:.7''>{{ p.k or ''zu prüfen'' }}{% if p.a == ''serie'' %} · wiederkehrend{% elif p.a == ''erwartet'' %} · erwartet{%
+          elif p.a == ''manuell'' %} · eigener Eintrag{% elif p.a == ''vorgemerkt'' %} · vorgemerkt{% elif p.a == ''geplant'' %} · geplant{% endif
+          %}{% if p.i is defined %} · Serie #{{ p.i }}{% endif %}</small></td><td align=''right'' style=''{% if p.b > 0 %}color:var(--success-color){%
+          endif %}''>{{ eur(p.b) }}</td></tr>{% endfor %}{% endif %}{% endfor %}</table>{% else %}Noch keine Tagesvorschau verfügbar.{% endif
+          %}'
+        type: markdown
+      grid_options:
+        columns: full
+      key: tage_vorschau
+      type: custom:finanzen-klapp-card
+    type: grid
+  - cards:
+    - cards:
+      - heading: Geplant & vorgemerkt
+        heading_style: title
+        icon: mdi:calendar-plus
+        type: heading
+      - content: Vorgemerkte Umsätze (Datum heute oder früher) mindern den Stand sofort, geplante Überweisungen und Einnahmen wirken ab ihrem
+          Datum. Sobald der echte Umsatz mit gleichem Betrag auf dem Konto erscheint, verschwindet der Eintrag von selbst.
+        text_only: true
+        type: markdown
+      - entities:
+        - entity: input_datetime.finanzen_buchung_datum
+          name: Datum
+        - entity: input_select.finanzen_buchung_art
+          name: Art
+        - entity: input_number.finanzen_buchung_betrag
+          name: Betrag
+        - entity: input_select.finanzen_buchung_konto
+          name: Konto
+        - entity: input_text.finanzen_buchung_text
+          name: Händler / Notiz
+        - entity: input_select.finanzen_geplant_wiederholung
+          name: Wiederholung
+        state_color: false
+        type: entities
+      - icon: mdi:calendar-plus
+        label: Vormerken
+        tap_action:
+          action: perform-action
+          perform_action: pyscript.finanzen_geplant_neu
+        type: shortcut
+      - entity: sensor.finanzen_geplant
+        grid_options:
+          columns: full
+        nav: tabs
+        pages: seiten
+        service: pyscript.finanzen_geplant_loeschen
+        type: custom:finanzen-grid-card
+      grid_options:
+        columns: full
+      key: tage_geplant
+      type: custom:finanzen-klapp-card
+    type: grid
+  - cards:
+    - cards:
+      - heading: Erkannte Serien
+        heading_style: title
+        icon: mdi:repeat
+        type: heading
+      - content: 'Wiederkehrende Umsätze, aus den Bankumsätzen erkannt. Ungewollte Serie: ID eintragen und sperren (zweiter Klick entsperrt).'
+        text_only: true
+        type: markdown
+      - entities:
+        - entity: input_number.finanzen_serie_id
+          name: Serien-ID
+        - entity: input_datetime.finanzen_serie_endet_ab
+          name: Endet ab (heute/dieser Monat = sofort)
+        state_color: false
+        type: entities
+      - cards:
+        - icon: mdi:cancel
+          label: Sperren/entsperren
+          tap_action:
+            action: perform-action
+            perform_action: pyscript.finanzen_formular_serie
+          type: shortcut
+        - icon: mdi:refresh
+          label: Neu erkennen
+          tap_action:
+            action: perform-action
+            perform_action: pyscript.finanzen_tage_aktualisieren
+          type: shortcut
+        type: horizontal-stack
+      - content: '{% from ''finanzen.jinja'' import eur2 %}{% set s = state_attr(''sensor.finanzen_tage'', ''serien'') or [] %}{% if s %}<table
+          style=''width:100%;border-collapse:collapse''>{% for x in s %}<tr><td align=''right''>#{{ x.id }}</td><td>{{ (x.name or '''')[:34] }}<br><small
+          style=''opacity:.7''>{{ x.konto }} · {{ x.alle }} · nächste {{ x.naechste }}{% if x.status %} · {{ x.status }}{% endif %}</small></td><td
+          align=''right''>{{ eur2(x.betrag) }}</td></tr>{% endfor %}</table>{% else %}Noch keine Serien erkannt.{% endif %}'
+        type: markdown
+      grid_options:
+        columns: full
+      key: tage_serien
+      type: custom:finanzen-klapp-card
+    type: grid
+  title: Tage
+  type: sections
+- icon: mdi:dots-horizontal
+  max_columns: 2
+  path: mehr
+  sections:
+  - cards:
+    - heading: Weitere Bereiche
+      heading_style: title
+      icon: mdi:apps
+      type: heading
+    - grid_options:
+        columns: 6
+        rows: 2
+      icon: mdi:chart-box-outline
+      label: Statistik
+      tap_action:
+        action: navigate
+        navigation_path: /finanzen-mobil/statistik
+      type: shortcut
+    - grid_options:
+        columns: 6
+        rows: 2
+      icon: mdi:flask-outline
+      label: Simulator
+      tap_action:
+        action: navigate
+        navigation_path: /finanzen-mobil/simulator
+      type: shortcut
+    - grid_options:
+        columns: 6
+        rows: 2
+      icon: mdi:table-large
+      label: E&A
+      tap_action:
+        action: navigate
+        navigation_path: /finanzen-mobil/ea
+      type: shortcut
+    - grid_options:
+        columns: 6
+        rows: 2
+      icon: mdi:table-edit
+      label: Tabellen
+      tap_action:
+        action: navigate
+        navigation_path: /finanzen-mobil/tabellen
+      type: shortcut
+    - grid_options:
+        columns: 6
+        rows: 2
+      icon: mdi:bank-minus
+      label: Kredit
+      tap_action:
+        action: navigate
+        navigation_path: /finanzen-mobil/kredit
+      type: shortcut
+    - grid_options:
+        columns: 6
+        rows: 2
+      icon: mdi:credit-card-multiple-outline
+      label: Zahlungsdienste
+      tap_action:
+        action: navigate
+        navigation_path: /finanzen-mobil/zahlungsdienste
+      type: shortcut
+    - grid_options:
+        columns: 6
+        rows: 2
+      icon: mdi:bank
+      label: Bank
+      tap_action:
+        action: navigate
+        navigation_path: /finanzen-mobil/bank
+      type: shortcut
+    type: grid
+  - cards:
+    - heading: Notizen fürs neue Budget
+      heading_style: title
+      icon: mdi:note-edit-outline
+      type: heading
+    - content: Hier sammelst du Änderungen fürs nächste Budget. Am 15. Oktober legt Home Assistant das neue Budget auf Basis des Vorjahres an
+        und schickt dir die offenen Notizen aufs Handy.
+      text_only: true
+      type: markdown
+    - entities:
+      - entity: input_text.finanzen_notiz
+        name: Neue Notiz
+      state_color: false
+      type: entities
+    - icon: mdi:content-save
+      label: Notiz speichern
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_notiz_neu
+      type: shortcut
+    - entity: sensor.finanzen_notizen
+      grid_options:
+        columns: full
+      nav: tabs
+      pages: seiten
+      service: pyscript.finanzen_notiz_erledigt
+      type: custom:finanzen-grid-card
+    type: grid
+  - cards:
+    - heading: Datensicherung
+      heading_style: title
+      icon: mdi:database-check
+      type: heading
+    - entity: sensor.finanzen_sicherung
+      grid_options:
+        columns: 12
+      icon: mdi:database-check
+      name: Letzte Sicherung
+      state_content:
+      - state
+      - zeit
+      type: tile
+    - grid_options:
+        columns: 12
+      icon: mdi:database-arrow-up
+      label: Jetzt sichern
+      tap_action:
+        action: perform-action
+        data:
+          zusatz: manuell
+        perform_action: pyscript.finanzen_sicherung
+      type: shortcut
+    - content: Die Finanzdatenbank wird jede Nacht gesichert. Der Knopf legt sofort eine zusätzliche Kopie an, zum Beispiel vor größeren Änderungen.
+      text_only: true
+      type: markdown
+    type: grid
+  title: Mehr
+  type: sections
+- back_path: /finanzen-mobil/mehr
+  icon: mdi:bank-minus
+  max_columns: 2
+  path: kredit
+  sections:
+  - cards:
+    - heading: Kredit im Blick
+      heading_style: title
+      icon: mdi:bank-minus
+      type: heading
+    - content: '{% from ''finanzen.jinja'' import eur2 %}
+
+        {% set ks = state_attr(''sensor.finanzen_kredit'', ''kredite'') or [] %}
+
+        {% set hw = state_attr(''sensor.finanzen_kredit'', ''hinweise'') or [] %}
+
+        {% for h in hw %}**Hinweis:** {{ h }}
+
+
+        {% endfor %}
+
+        {% for k in ks %}
+
+        ### {{ k.name }}
+
+
+        | | |
+
+        |:--|--:|
+
+        | **Restschuld** | **{{ eur2(k.rest) }} €** |
+
+        | Ausgezahlt am {{ k.start[8:10] }}.{{ k.start[5:7] }}.{{ k.start[0:4] }} | {{ eur2(k.auszahlung) }} € |
+
+        | Zinssatz (Soll / effektiv) | {{ eur2(k.zins_soll) }} % / {{ eur2(k.zins_eff) }} % |
+
+        | Monatliche Rate | {{ eur2(k.rate) }} € |
+
+        {% if k.naechste %}| Nächste Rate ({{ k.naechste.monat }}) | Zinsen {{ eur2(k.naechste.zinsen) }} € · Tilgung {{ eur2(k.naechste.tilgung)
+        }} € |
+
+        {% endif %}| Bisher gezahlt ({{ k.raten_bezahlt }} Raten) | Zinsen {{ eur2(k.zinsen_bezahlt) }} € · Tilgung {{ eur2(k.tilgung_bezahlt)
+        }} € |
+
+        | Noch offen ({{ k.raten_rest }} Raten) | Zinsen {{ eur2(k.zinsen_rest) }} € |
+
+        | Voraussichtlich abbezahlt | {{ k.ende }}{% if k.letzte_rate %} (letzte Rate {{ eur2(k.letzte_rate) }} €){% endif %} |
+
+        | Zinsen über die gesamte Laufzeit | {{ eur2(k.zinsen_gesamt) }} € |
+
+        {% if k.extra > 0 and k.ende_extra %}
+
+        **Mit zusätzlich {{ eur2(k.extra) }} € pro Monat:** abbezahlt {{ k.ende_extra }} ({{ k.monate_frueher }} Monate früher), Zinsersparnis
+        {{ eur2(k.zinsen_ersparnis) }} €.
+
+        {% endif %}
+
+        {% endfor %}'
+      text_only: true
+      type: markdown
+    - entity: sensor.finanzen_kredit
+      grid_options:
+        columns: full
+      nav: tabs
+      pages: seiten
+      type: custom:finanzen-grid-card
+    column_span: 2
+    type: grid
+  - cards:
+    - heading: Monat nachtragen
+      heading_style: title
+      icon: mdi:calendar-edit
+      type: heading
+    - content: Echte Zinsen vom Kontoauszug eintragen, wenn sie von der Berechnung abweichen. Datum = Buchungsdatum der Rate. Die Rate nur ausfüllen,
+        wenn sie vom Vertrag abweicht (0 = vertragliche Rate).
+      text_only: true
+      type: markdown
+    - entities:
+      - entity: input_datetime.finanzen_kredit_datum
+        name: Datum der Rate
+      - entity: input_number.finanzen_kredit_zinsen
+        name: Zinsen laut Kontoauszug
+      - entity: input_number.finanzen_kredit_rate
+        name: Rate (0 = laut Vertrag)
+      state_color: false
+      type: entities
+    - icon: mdi:content-save
+      label: Monat speichern
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_formular_kredit_monat
+      type: shortcut
+    type: grid
+  - cards:
+    - heading: Sondertilgung
+      heading_style: title
+      icon: mdi:cash-plus
+      type: heading
+    - content: Senkt die Restschuld, die Rate bleibt gleich. Das Datum aus dem Feld darüber (Datum der Rate) wird verwendet.
+      text_only: true
+      type: markdown
+    - entities:
+      - entity: input_datetime.finanzen_kredit_datum
+        name: Datum
+      - entity: input_number.finanzen_kredit_sonder
+        name: Betrag der Sondertilgung
+      state_color: false
+      type: entities
+    - icon: mdi:content-save
+      label: Sondertilgung speichern
+      tap_action:
+        action: perform-action
+        confirmation:
+          text: Sondertilgung wirklich eintragen?
+        perform_action: pyscript.finanzen_formular_kredit_sonder
+      type: shortcut
+    - icon: mdi:undo
+      label: Letzten Eintrag löschen
+      tap_action:
+        action: perform-action
+        confirmation:
+          text: Zuletzt von Hand eingetragenen Monat bzw. Sondertilgung löschen?
+        perform_action: pyscript.finanzen_kredit_letzten_loeschen
+      type: shortcut
+    type: grid
+  - cards:
+    - heading: Was wäre, wenn?
+      heading_style: title
+      icon: mdi:calculator-variant
+      type: heading
+    - content: 'Rechenspiel, wird nicht gespeichert: Was passiert, wenn ich jeden Monat zusätzlich diesen Betrag tilge? Auf 0 setzen, um das Rechenspiel
+        zu beenden.'
+      text_only: true
+      type: markdown
+    - entities:
+      - entity: input_number.finanzen_kredit_extra
+        name: Zusätzliche Tilgung pro Monat
+      state_color: false
+      type: entities
+    type: grid
+  subview: true
+  title: Kredit
+  type: sections
+- back_path: /finanzen-mobil/mehr
+  icon: mdi:table-large
+  max_columns: 1
+  path: ea
+  sections:
+  - cards:
+    - content: '{% from ''finanzen_tab.jinja'' import ea_tabelle %}{{ ea_tabelle(2026) }}'
+      grid_options:
+        columns: full
+      type: markdown
+    - content: '{% from ''finanzen_tab.jinja'' import ea_tabelle %}{{ ea_tabelle(2027) }}'
+      grid_options:
+        columns: full
+      type: markdown
+    type: grid
+  subview: true
+  title: E&A
+  type: sections
+- back_path: /finanzen-mobil/mehr
+  icon: mdi:bank
+  max_columns: 2
+  path: bank
+  sections:
+  - cards:
+    - heading: Bankverbindung ING
+      heading_style: title
+      icon: mdi:bank-check
+      type: heading
+    - entity: sensor.finanzen_bank_status
+      grid_options:
+        columns: 12
+      name: Status
+      state_content:
+      - state
+      - gueltig_bis
+      type: tile
+    - content: 'Gültig bis: {{ state_attr(''sensor.finanzen_bank_status'',''gueltig_bis'') or ''–'' }}
+
+
+        Letzter Abruf: {{ state_attr(''sensor.finanzen_bank_status'',''letzter_abruf'') or ''–'' }}
+
+
+        {% set f = state_attr(''sensor.finanzen_bank_status'',''letzter_fehler'') %}{% if f %}Fehler: {{ f }}{% endif %}'
+      text_only: true
+      type: markdown
+    - icon: mdi:sync
+      label: Jetzt abrufen
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_bank_abrufen
+      type: shortcut
+    - entity: sensor.finanzen_pruefen
+      grid_options:
+        columns: 12
+      icon: mdi:tray-full
+      name: Offen (zum Reiter Prüfen)
+      tap_action:
+        action: navigate
+        navigation_path: /finanzen-mobil/pruefen
+      type: tile
+    type: grid
+  - cards:
+    - heading: Freigabe erneuern
+      heading_style: title
+      icon: mdi:key-chain
+      type: heading
+    - content: '1. Freigabe starten – der Link erscheint als Benachrichtigung (Glocke).
+
+        2. Bei der ING freigeben.
+
+        3. Die komplette Adresse nach der Weiterleitung hier einfügen und abschließen.'
+      text_only: true
+      type: markdown
+    - icon: mdi:link-variant
+      label: 1 · Freigabe starten
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_bank_freigabe_starten
+      type: shortcut
+    - entities:
+      - entity: input_text.finanzen_bank_ruckgabe_adresse
+        name: Rückgabe-Adresse
+      state_color: false
+      type: entities
+    - icon: mdi:check-circle
+      label: 3 · Freigabe abschließen
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_bank_freigabe_abschliessen
+      type: shortcut
+    type: grid
+  subview: true
+  title: Bank
+  type: sections
+- back_path: /finanzen-mobil/mehr
+  icon: mdi:flask-outline
+  max_columns: 2
+  path: simulator
+  sections:
+  - cards:
+    - heading: Planspiel – Was wäre, wenn sich mein Plan ändert?
+      heading_style: title
+      icon: mdi:flask-outline
+      type: heading
+    - content: Tabelle wählen, Position ändern, hinzufügen oder entfernen und sofort sehen, wie viel mehr oder weniger du im Monat, pro Woche
+        und gegenüber dem Vormonat zur Verfügung hast. Echte Tabellen, Plan und E&A bleiben unberührt; jede Änderung lässt sich einzeln oder komplett
+        rückgängig machen.
+      text_only: true
+      type: markdown
+    - content: '<details>
+
+        <summary><b>📖 So funktioniert''s</b> (tippen zum Aufklappen)</summary>
+
+
+        **1 · Änderung eintragen:** Tabelle und Position wählen (für Gehalt, Kredite oder variable Ausgaben: *Weitere Kategorien (ohne Tabelle)*).
+        Aktion: *Betrag ändern*, *erhöhen/senken (±)*, *Position hinzufügen* (Name eintragen, Position auf „(Position wählen)“ lassen), *Position
+        entfernen* oder *Ø p.M. setzen*. Dann Monat, Gilt (nur dieser Monat, bis Jahresende oder dauerhaft; wirkt wie in den Tabellen erst ab
+        dem Folgemonat), Betrag und optional Notiz. Die Statuszeile zeigt, ob der Eintrag angelegt oder abgelehnt wurde.
+
+
+        **2 · Ergebnis lesen:** Frei verfügbar je Monat heute und mit Planspiel, Unterschied, pro Woche, zum Vormonat und Rest nach Lebenshaltung.
+        Bei Gesamtausgaben bedeutet + du gibst mehr aus, − weniger.
+
+
+        **3 · Rückgängig:** *Letzte Änderung rückgängig* geht schrittweise zurück, *Planspiel zurücksetzen* entfernt alles. Der echte Plan wird
+        nie verändert.
+
+
+        **Kontostand simulieren (unten):** Betrag als Ausgabe oder Einnahme auf ein Konto eintragen und den Kontostand ohne und mit Simulation
+        vergleichen. Mit Gegenkonto wird es eine Umbuchung. Szenarien lassen sich ein- und ausschalten oder löschen.
+
+
+        </details>'
+      type: markdown
+    column_span: 2
+    type: grid
+  - cards:
+    - heading: Änderung eintragen
+      heading_style: title
+      icon: mdi:plus-circle-outline
+      type: heading
+    - entities:
+      - entity: input_select.finanzen_ps_tabelle
+        name: Tabelle
+      - entity: input_select.finanzen_ps_kategorie
+        name: Position
+      - entity: input_select.finanzen_ps_art
+        name: Aktion
+      - entity: input_text.finanzen_ps_name
+        name: 'Neue Position: Name'
+      - entity: input_select.finanzen_ps_monat
+        name: Ab / in Monat
+      - entity: input_select.finanzen_ps_gilt
+        name: Gilt
+      - entity: input_number.finanzen_ps_betrag
+        name: Betrag
+      - entity: input_text.finanzen_ps_notiz
+        name: Notiz (optional)
+      state_color: false
+      type: entities
+    - icon: mdi:plus-circle
+      label: In Planspiel aufnehmen
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_planspiel_neu
+      type: shortcut
+    - content: '**Status:** {{ states(''sensor.finanzen_planspiel_status'') }}'
+      text_only: true
+      type: markdown
+    - icon: mdi:undo
+      label: Letzte Änderung rückgängig
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_planspiel_rueckgaengig
+      type: shortcut
+    - icon: mdi:restore
+      label: Planspiel zurücksetzen
+      tap_action:
+        action: perform-action
+        confirmation:
+          text: Alle Änderungen im Planspiel entfernen? Der echte Plan bleibt unberührt.
+        perform_action: pyscript.finanzen_planspiel_zuruecksetzen
+      type: shortcut
+    type: grid
+  - cards:
+    - heading: Ergebnis
+      heading_style: title
+      icon: mdi:table
+      type: heading
+    - entity: sensor.finanzen_planspiel
+      grid_options:
+        columns: full
+      nav: tabs
+      pages: seiten
+      type: custom:finanzen-grid-card
+    type: grid
+  - cards:
+    - heading: Simulierten Umsatz anlegen
+      heading_style: title
+      icon: mdi:bank-transfer
+      type: heading
+    - content: Simulierte Umsätze ändern nichts an echten Kontoständen, Plänen oder Auswertungen. Mit Gegenkonto wird daraus eine Umbuchung. Anzahl
+        0 = wiederholt sich bis zum Ende des Zeitraums.
+      text_only: true
+      type: markdown
+    - entities:
+      - entity: input_text.finanzen_sim_szenario
+        name: Szenario
+      - entity: input_datetime.finanzen_buchung_datum
+        name: Datum
+      - entity: input_select.finanzen_buchung_art
+        name: Art
+      - entity: input_number.finanzen_buchung_betrag
+        name: Betrag
+      - entity: input_select.finanzen_buchung_konto
+        name: Konto
+      - entity: input_select.finanzen_sim_gegenkonto
+        name: Gegenkonto (Umbuchung)
+      - entity: input_text.finanzen_buchung_text
+        name: Notiz
+      - entity: input_select.finanzen_geplant_wiederholung
+        name: Wiederholung
+      - entity: input_number.finanzen_sim_anzahl
+        name: Anzahl Wiederholungen (0 = unbegrenzt)
+      state_color: false
+      type: entities
+    - icon: mdi:plus-circle
+      label: Simulieren
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_sim_neu
+      type: shortcut
+    type: grid
+  - cards:
+    - heading: Kontostände & Szenarien
+      heading_style: title
+      icon: mdi:table
+      type: heading
+    - entities:
+      - entity: input_select.finanzen_sim_horizont
+        name: Zeithorizont Tabelle
+      state_color: false
+      type: entities
+    - entity: sensor.finanzen_sim
+      grid_options:
+        columns: full
+      nav: tabs
+      pages: seiten
+      service: pyscript.finanzen_sim_aktion
+      type: custom:finanzen-grid-card
+    type: grid
+  subview: true
+  title: Simulator
+  type: sections
+- back_path: /finanzen-mobil/mehr
+  icon: mdi:table-edit
+  max_columns: 1
+  path: tabellen
+  sections:
+  - cards:
+    - entity: sensor.finanzen_fach
+      grid_options:
+        columns: full
+      info: Hier stehen die Zahlungen je Monat, aus denen der Plan in E&A entsteht. Änderungen wirken immer erst ab dem Folgemonat; die grau-kursiven
+        Monate (bis heute) bleiben im Plan unverändert, frühere Monate werden nie angetastet. Bei den Rückstellungs-Tabellen ist Ø p.M. = Jahressumme
+        / 12, aufgerundet; ein eigener Wert im Ø-Feld überschreibt das (blauer Rand), leeres Feld = wieder automatisch. Von Hand korrigierte Planwerte
+        (Erfassen, Planwert korrigieren) bleiben unberührt. Mit den Knöpfen unter der Tabelle (oder →27 an einer Zeile) kopierst du Werte ins
+        Folgejahr; Tippen, dann nochmal tippen zum Bestätigen.
+      nav: tabs
+      pages: seiten
+      quelle: fach
+      service: pyscript.finanzen_fach_wert
+      type: custom:finanzen-grid-card-q
+    type: grid
+  - cards:
+    - heading: Position hinzufügen / entfernen
+      heading_style: title
+      icon: mdi:playlist-edit
+      type: heading
+    - entities:
+      - entity: input_select.finanzen_fach_tabelle
+        name: Tabelle
+      - entity: input_text.finanzen_fach_zeile
+        name: 'Neue Position: Name'
+      - label: Vorhandene Position entfernen
+        type: section
+      - entity: input_select.finanzen_fach_position_auswahl
+        name: Position
+      - entity: input_select.finanzen_fach_jahr
+        name: Entfernen ab Jahr
+      state_color: false
+      type: entities
+    - icon: mdi:plus-circle
+      label: Position hinzufügen
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_fach_zeile_neu
+      type: shortcut
+    - icon: mdi:minus-circle
+      label: Position entfernen
+      tap_action:
+        action: perform-action
+        confirmation:
+          text: Position ab dem gewählten Jahr ausblenden? Frühere Jahre und alle Werte bleiben gespeichert.
+        perform_action: pyscript.finanzen_fach_zeile_entfernen
+      type: shortcut
+    type: grid
+  subview: true
+  title: Tabellen
+  type: sections
+- back_path: /finanzen-mobil/mehr
+  icon: mdi:credit-card-multiple-outline
+  max_columns: 2
+  path: zahlungsdienste
+  sections:
+  - cards:
+    - heading: PayPal
+      heading_style: title
+      icon: mdi:alpha-p-circle-outline
+      type: heading
+    - entity: sensor.finanzen_paypal
+      grid_options:
+        columns: 12
+      icon: mdi:alpha-p-circle-outline
+      name: PayPal offen
+      state_content:
+      - state
+      - zustand
+      - letzter_abruf
+      type: tile
+    - icon: mdi:login
+      label: 1. Freigabe starten
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_paypal_freigabe_starten
+      type: shortcut
+    - entities:
+      - entity: input_text.finanzen_paypal_ruckgabe_adresse
+        name: 2. Rückgabe-Adresse
+      state_color: false
+      type: entities
+    - icon: mdi:check
+      label: 3. Freigabe abschließen
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_paypal_freigabe_abschliessen
+      type: shortcut
+    - icon: mdi:refresh
+      label: PayPal abrufen
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_paypal_abrufen
+      type: shortcut
+    - heading: Zahlungsart festlegen
+      heading_style: subtitle
+      icon: mdi:credit-card-clock-outline
+      type: heading
+    - content: Umsatz-ID aus der Liste eintragen, Zahlungsart wählen (bei Ratenkauf Anzahl Raten) und übernehmen. Die Abbuchungen erscheinen dann
+        in der Tagesvorschau des Girokontos.
+      text_only: true
+      type: markdown
+    - entities:
+      - entity: input_number.finanzen_paypal_id
+        name: Umsatz-ID
+      - entity: input_select.finanzen_paypal_art
+        name: Zahlungsart
+      - entity: input_number.finanzen_paypal_raten
+        name: Raten (nur Ratenkauf)
+      state_color: false
+      type: entities
+    - icon: mdi:content-save-check
+      label: Übernehmen
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_formular_paypal
+      type: shortcut
+    - icon: mdi:calendar-arrow-right
+      label: Zur Folgebuchung im Girokonto
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_paypal_zeigen
+      type: shortcut
+    - icon: mdi:calendar-clock
+      label: Tagesvorschau öffnen
+      tap_action:
+        action: navigate
+        navigation_path: /finanzen-mobil/tage
+      type: shortcut
+    type: grid
+  - cards:
+    - heading: PayPal-Umsätze (120 Tage)
+      heading_style: title
+      icon: mdi:format-list-bulleted
+      type: heading
+    - content: '{% from ''finanzen.jinja'' import eur %}{% set u = state_attr(''sensor.finanzen_paypal'', ''umsaetze'') %}{% if u %}<table style=''width:100%;border-collapse:collapse''>{%
+        for x in u[:40] %}<tr style=''{% if x.m == "Noch offen" %}background:var(--secondary-background-color){% endif %}''><td align=''right''>#{{
+        x.id }}</td><td>{{ x.d[8:10] }}.{{ x.d[5:7] }}.</td><td>{{ x.t[:28] }}<br><small style=''opacity:.7''>{{ x.z }} · {{ x.m }}{% if x.m ==
+        ''Ratenkauf'' %} ({{ x.r }}×){% endif %}{% if x.f %} · fällig {{ x.f[8:10] }}.{{ x.f[5:7] }}.{% endif %}</small></td><td align=''right''>{{
+        eur(x.b) }}</td></tr>{% endfor %}</table>{% else %}Noch keine PayPal-Umsätze. Zuerst PayPal freigeben (Schritte oben).{% endif %}'
+      grid_options:
+        columns: full
+      type: markdown
+    type: grid
+  - cards:
+    - heading: Klarna
+      heading_style: title
+      icon: mdi:credit-card-clock-outline
+      type: heading
+    - heading: Neuer Klarna-Kauf
+      heading_style: subtitle
+      icon: mdi:cart-plus
+      type: heading
+    - content: Händler, Gesamtbetrag, erste Fälligkeit und Anzahl Raten eintragen. Die Abbuchungen erscheinen in der Tagesvorschau des Girokontos
+        und verschwinden, sobald die echte Klarna-Lastschrift da ist.
+      text_only: true
+      type: markdown
+    - entities:
+      - entity: input_text.finanzen_klarna_handler
+        name: Händler
+      - entity: input_number.finanzen_klarna_betrag
+        name: Gesamtbetrag
+      - entity: input_datetime.finanzen_klarna_fallig
+        name: Erste Fälligkeit
+      - entity: input_number.finanzen_klarna_raten
+        name: Raten (1 = einmalig)
+      state_color: false
+      type: entities
+    - icon: mdi:content-save-check
+      label: Vormerken
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_formular_klarna
+      type: shortcut
+    - heading: Geplanten Eintrag verwalten
+      heading_style: subtitle
+      type: heading
+    - entities:
+      - entity: input_number.finanzen_klarna_id
+        name: Eintrags-ID
+      state_color: false
+      type: entities
+    - icon: mdi:calendar-arrow-right
+      label: Zur Folgebuchung im Girokonto
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_klarna_zeigen
+      type: shortcut
+    - icon: mdi:delete-outline
+      label: Geplanten Eintrag entfernen
+      tap_action:
+        action: perform-action
+        perform_action: pyscript.finanzen_klarna_entfernen
+      type: shortcut
+    type: grid
+  - cards:
+    - heading: Klarna-Umsätze
+      heading_style: title
+      icon: mdi:format-list-bulleted
+      type: heading
+    - content: '{% from ''finanzen.jinja'' import eur %}{% set u = state_attr(''sensor.finanzen_klarna'', ''umsaetze'') %}{% set m = state_attr(''sensor.finanzen_klarna'',
+        ''monate'') %}{% if m %}<p>{% for k, v in m.items() %}<b>{{ k[5:7] }}/{{ k[2:4] }}</b> {{ eur(v) }} &nbsp; {% endfor %}</p>{% endif %}{%
+        if u %}<table style=''width:100%;border-collapse:collapse''>{% for x in u %}<tr style=''{% if x.st == "geplant" %}background:var(--secondary-background-color){%
+        endif %}''><td align=''right''>#{{ x.id }}</td><td>{{ x.d[8:10] }}.{{ x.d[5:7] }}.</td><td>{{ x.t[:30] }}<br><small style=''opacity:.7''>{{
+        x.r }} · {% if x.st == ''geplant'' %}geplant{% if x.f %} · ab {{ x.f[8:10] }}.{{ x.f[5:7] }}.{% endif %}{% elif x.g %}abgebucht ✓{% else
+        %}bezahlt{% endif %}</small></td><td align=''right''>{{ eur(x.b) }}</td></tr>{% endfor %}</table>{% else %}Noch keine Klarna-Umsätze.{%
+        endif %}'
+      grid_options:
+        columns: full
+      type: markdown
+    type: grid
+  subview: true
+  title: Zahlungsdienste
+  type: sections
+- back_path: /finanzen-mobil/mehr
+  icon: mdi:chart-box-outline
+  max_columns: 1
+  path: statistik
+  sections:
+  - cards:
+    - grid_options:
+        columns: full
+      type: custom:finanzen-statistik-card
+    type: grid
+  subview: true
+  title: Statistik
+  type: sections

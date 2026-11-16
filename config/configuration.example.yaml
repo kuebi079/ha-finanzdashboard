@@ -1,0 +1,44 @@
+# Auszüge für deine configuration.yaml (nicht ersetzen, nur ergänzen!)
+
+homeassistant:
+  packages: !include_dir_named packages     # lädt packages/finanzen_helpers.yaml
+
+# Das Finanzen-Dashboard hängt viele große Attribute an Sensoren. Für diese Sensoren ist ein Verlauf nutzlos
+# und würde die Datenbank von Home Assistant unnötig aufblähen:
+recorder:
+  exclude:
+    entities:
+      - sensor.finanzen_tage
+      - sensor.finanzen_umsaetze
+      - sensor.finanzen_kredit
+      - sensor.finanzen_fach
+      - sensor.finanzen_pruefen
+      - sensor.finanzen_wochen
+      - sensor.finanzen_planspiel
+      - sensor.finanzen_sim
+      - sensor.finanzen_planspiel_status
+      - sensor.finanzen_buchung_notizen
+      - sensor.finanzen_fach_ziele
+
+# Pyscript wird über die Integration „Pyscript Python scripting“ (HACS) eingerichtet:
+# Einstellungen → Geräte & Dienste → Integration hinzufügen → Pyscript.
+# Dort die Option „Allow All Imports“ aktivieren (die Module laden sich per importlib) – oder in YAML:
+#
+# pyscript:
+#   allow_all_imports: true
+#   hass_is_global: true
+
+# Dashboard-Ressource für die eigene Tabellenkarte
+# (Einstellungen → Dashboards → ⋮ → Ressourcen → Hinzufügen):
+#   URL: /local/finanzen-grid-card.js?v=1     Typ: JavaScript-Modul
+#   Zusätzlich (kleine Erweiterungen der Tabellenkarte, jeweils als eigene Ressource, Typ JavaScript-Modul):
+#   URL: /local/finanzen-umsatz-sort.js?v=1     Sortierung nach Datum in der Umsatzliste
+#   URL: /local/finanzen-geplant-datum.js?v=1   Datum ändern (📅) bei geplanten/vorgemerkten Umsätzen
+#   URL: /local/finanzen-fach-sync.js?v=1       Auswahl „Tabelle“/„Jahr“ im Reiter Tabellen folgt der angezeigten Tabelle
+#   URL: /local/finanzen-konto-card.js?v=1      Konto-Kacheln mit Aktionsdialog (Übersicht); Konten im Block KONTEN der Datei anpassen
+#   URL: /local/finanzen-ea-sticky.js?v=1       fixiert auf dem Handy die erste Spalte der E&A-Tabelle (HA entfernt Inline-Styles im Markdown)
+#   URL: /local/finanzen-notiz.js?v=1           Notiz je Buchung (Spalte „Notiz“ in Umsätze und Prüfen, Bearbeiten per Tipp auf die Zeile, Amazon-Link)
+#   URL: /local/finanzen-klapp-card.js?v=1      Klappblöcke im Reiter Tage (Tagesvorschau, Geplant & vorgemerkt, Erkannte Serien auf- und zuklappen)
+#   URL: /local/finanzen-grid-card-q.js?v=1     Tabellenkarte, die ihre Seiten per Dienst holt (Umsätze, Prüfen, Tabellen); nach finanzen-grid-card.js laden
+#   URL: /local/finanzen-mobil-nav.js?v=1       nur fürs mobile Dashboard: Links der Konto-Kachel führen auf /finanzen-mobil/… statt auf das Desktop-Dashboard
+#   Nach jeder Änderung an einer JS-Datei die Versionsnummer (?v=) erhöhen und im Browser hart neu laden (Strg+F5).

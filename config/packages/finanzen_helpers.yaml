@@ -1,0 +1,389 @@
+# Hilfsfelder (Eingabemasken) für das Finanzen-Dashboard.
+# Ablage: /config/packages/finanzen_helpers.yaml
+# In configuration.yaml muss stehen:   homeassistant:\n  packages: !include_dir_named packages
+# Die Auswahllisten (input_select) füllt pyscript/finanzen.py beim Start aus der Datenbank (set_options);
+# die Einträge hier sind nur Platzhalter. Die Startwerte (initial) gelten nach jedem Neustart von Home Assistant.
+input_number:
+  finanzen_sim_anzahl:
+    name: Finanzen Sim Anzahl
+    icon: mdi:repeat
+    min: 0
+    max: 120
+    step: 1
+    mode: box
+    initial: 0
+  finanzen_ps_betrag:
+    name: Finanzen Planspiel Betrag
+    icon: mdi:currency-eur
+    min: -100000
+    max: 100000
+    step: 0.01
+    mode: box
+    unit_of_measurement: "€"
+    initial: 0
+  finanzen_monat_offset:
+    name: Finanzen Monat Offset
+    icon: mdi:calendar-arrow-right
+    min: -24
+    max: 36
+    step: 1
+    mode: box
+    initial: 0
+  finanzen_buchung_betrag:
+    name: Finanzen Buchung Betrag
+    icon: mdi:currency-eur
+    min: 0
+    max: 100000
+    step: 0.01
+    mode: box
+    initial: 0
+    unit_of_measurement: "€"
+  finanzen_plan_monat:
+    name: Finanzen Plan Monat
+    icon: mdi:calendar-month
+    min: 1
+    max: 12
+    step: 1
+    mode: box
+    initial: 1
+  finanzen_plan_betrag:
+    name: Finanzen Plan Betrag
+    icon: mdi:currency-eur
+    min: -100000
+    max: 100000
+    step: 0.01
+    mode: box
+    initial: 0
+    unit_of_measurement: "€"
+  finanzen_saldo_betrag:
+    name: Finanzen Saldo Betrag
+    icon: mdi:scale-balance
+    min: -1000000
+    max: 10000000
+    step: 0.01
+    mode: box
+    initial: 0
+    unit_of_measurement: "€"
+  finanzen_plan_jahr:
+    name: Finanzen Plan Jahr
+    icon: mdi:calendar-blank
+    min: 2026
+    max: 2035
+    step: 1
+    mode: box
+    initial: 2026
+  finanzen_kategorie_buchung_id:
+    name: Finanzen Kategorie Buchung Id
+    icon: mdi:identifier
+    min: 0
+    max: 999999
+    step: 1
+    mode: box
+    initial: 0
+  finanzen_serie_id:
+    name: Finanzen Serie Id
+    icon: mdi:identifier
+    min: 0
+    max: 99999
+    step: 1
+    mode: box
+    initial: 0
+  finanzen_tag_offset:
+    name: Finanzen Tag Offset
+    icon: mdi:calendar-arrow-right
+    min: -30
+    max: 120
+    step: 1
+    mode: box
+    initial: 0
+  finanzen_paypal_id:
+    name: Finanzen PayPal Id
+    icon: mdi:identifier
+    min: 0
+    max: 99999
+    step: 1
+    mode: box
+    initial: 0
+  finanzen_paypal_raten:
+    name: Finanzen PayPal Raten
+    icon: mdi:counter
+    min: 1
+    max: 48
+    step: 1
+    mode: box
+    initial: 1
+  finanzen_klarna_raten:
+    name: Finanzen Klarna Raten
+    icon: mdi:counter
+    min: 1
+    max: 48
+    step: 1
+    mode: box
+    initial: 1
+  finanzen_klarna_id:
+    name: Finanzen Klarna Id
+    icon: mdi:identifier
+    min: 0
+    max: 99999
+    step: 1
+    mode: box
+    initial: 0
+  finanzen_klarna_betrag:
+    name: Finanzen Klarna Betrag
+    icon: mdi:cash
+    min: 0
+    max: 20000
+    step: 0.01
+    mode: box
+    initial: 0
+    unit_of_measurement: "€"
+  finanzen_kredit_zinsen:
+    name: Finanzen Kredit Zinsen
+    icon: mdi:percent
+    min: 0
+    max: 5000
+    step: 0.01
+    mode: box
+    initial: 0
+    unit_of_measurement: "€"
+  finanzen_kredit_rate:
+    name: Finanzen Kredit Rate
+    icon: mdi:cash-sync
+    min: 0
+    max: 100000
+    step: 0.01
+    mode: box
+    initial: 0
+    unit_of_measurement: "€"
+  finanzen_kredit_sonder:
+    name: Finanzen Kredit Sonder
+    icon: mdi:cash-plus
+    min: 0
+    max: 1000000
+    step: 0.01
+    mode: box
+    initial: 0
+    unit_of_measurement: "€"
+  finanzen_kredit_extra:
+    name: Finanzen Kredit Extra
+    icon: mdi:calculator-variant
+    min: 0
+    max: 5000
+    step: 10
+    mode: box
+    initial: 50
+    unit_of_measurement: "€"
+
+input_text:
+  finanzen_sim_szenario:
+    name: Finanzen Sim Szenario
+    icon: mdi:folder-outline
+    max: 60
+    initial: "Standard"
+  finanzen_ps_name:
+    name: Finanzen Planspiel Neue Position
+    icon: mdi:form-textbox
+    max: 60
+    initial: ""
+  finanzen_ps_notiz:
+    name: Finanzen Planspiel Notiz
+    icon: mdi:note-text-outline
+    max: 120
+    initial: ""
+  finanzen_buchung_text:
+    name: Finanzen Buchung Text
+    icon: mdi:text
+    max: 120
+    initial: ""
+  finanzen_bank_ruckgabe_adresse:
+    name: Finanzen Bank Ruckgabe Adresse
+    icon: mdi:link-variant
+    max: 255
+    initial: ""
+  finanzen_paypal_ruckgabe_adresse:
+    name: Finanzen PayPal Ruckgabe Adresse
+    icon: mdi:link-variant
+    max: 255
+    initial: ""
+  finanzen_klarna_handler:
+    name: Finanzen Klarna Handler
+    icon: mdi:store
+    max: 60
+    initial: ""
+  finanzen_neue_kategorie:
+    name: Finanzen Neue Kategorie
+    icon: mdi:tag-plus
+    max: 50
+    initial: ""
+  finanzen_fach_zeile:
+    name: Finanzen Fach Zeile
+    icon: mdi:format-list-text
+    max: 50
+    initial: ""
+  finanzen_notiz:
+    name: Finanzen Notiz
+    icon: mdi:note-plus-outline
+    max: 255
+    initial: ""
+
+input_datetime:
+  finanzen_buchung_datum:
+    name: Finanzen Buchung Datum
+    has_date: true
+    has_time: false
+    icon: mdi:calendar
+  finanzen_klarna_fallig:
+    name: Finanzen Klarna Fallig
+    has_date: true
+    has_time: false
+    icon: mdi:calendar
+  finanzen_serie_endet_ab:
+    name: Finanzen Serie Endet Ab
+    has_date: true
+    has_time: false
+    icon: mdi:calendar-end
+  finanzen_kredit_datum:
+    name: Finanzen Kredit Datum
+    has_date: true
+    has_time: false
+    icon: mdi:calendar
+
+input_boolean:
+  finanzen_plan_bis_jahresende:
+    name: Finanzen Plan bis Jahresende
+    icon: mdi:calendar-end
+  finanzen_regel_merken:
+    name: Finanzen Regel merken
+    icon: mdi:content-save-cog
+
+input_select:
+  # Kontostand-Simulator: Auswahllisten (Konten) werden von pyscript/finanzen_sim.py befüllt
+  finanzen_sim_gegenkonto:
+    name: Finanzen Sim Gegenkonto
+    icon: mdi:bank-transfer
+    options:
+      - "(keins)"
+  finanzen_sim_ansicht:
+    name: Finanzen Sim Ansicht
+    icon: mdi:chart-timeline-variant
+    options:
+      - "Gesamt"
+  finanzen_sim_horizont:
+    name: Finanzen Sim Horizont
+    icon: mdi:calendar-expand-horizontal
+    options:
+      - "1 Monat"
+      - "2 Monate"
+      - "3 Monate"
+      - "6 Monate"
+      - "9 Monate"
+      - "12 Monate"
+    initial: "12 Monate"
+  # Planspiel: die Auswahllisten werden von pyscript/finanzen_planspiel.py befüllt
+  finanzen_ps_tabelle:
+    name: Finanzen Planspiel Tabelle
+    icon: mdi:table
+    options:
+      - "(Tabelle wählen)"
+  finanzen_ps_kategorie:
+    name: Finanzen Planspiel Position
+    icon: mdi:format-list-bulleted
+    options:
+      - "(Position wählen)"
+  finanzen_ps_art:
+    name: Finanzen Planspiel Aktion
+    icon: mdi:gesture-tap
+    options:
+      - "Betrag ändern"
+      - "Betrag erhöhen / senken (±)"
+      - "Position hinzufügen"
+      - "Position entfernen"
+      - "Ø p.M. setzen (Durchschnitt)"
+  finanzen_ps_gilt:
+    name: Finanzen Planspiel Gilt
+    icon: mdi:calendar-range
+    options:
+      - "nur in diesem Monat"
+      - "ab diesem Monat bis Jahresende"
+      - "ab diesem Monat dauerhaft"
+    initial: "ab diesem Monat dauerhaft"
+  finanzen_ps_monat:
+    name: Finanzen Planspiel Monat
+    icon: mdi:calendar-month
+    options:
+      - "Dezember 2026"
+  finanzen_buchung_art:
+    name: Finanzen Buchung Art
+    icon: mdi:swap-vertical
+    options:
+      - "Ausgabe"
+      - "Einnahme"
+  finanzen_buchung_konto:
+    name: Finanzen Buchung Konto
+    icon: mdi:bank
+    options:
+      - "Girokonto"
+      - "Bargeld"
+  finanzen_plan_kategorie:
+    name: Finanzen Plan Kategorie
+    icon: mdi:tag-edit-outline
+    options:
+      - "Gehalt"
+  finanzen_buchung_kategorie:
+    name: Finanzen Buchung Kategorie
+    icon: mdi:tag-outline
+    options:
+      - "(keine)"
+      - "Gehalt"
+  finanzen_tag_konto:
+    name: Finanzen Tag Konto
+    icon: mdi:bank
+    options:
+      - "Girokonto"
+      - "Gemeinschaftskonto"
+  finanzen_paypal_art:
+    name: Finanzen PayPal Art
+    icon: mdi:credit-card-clock-outline
+    options:
+      - "In 30 Tagen"
+      - "Ratenkauf"
+      - "Sofort bezahlt"
+      - "Ignorieren"
+      - "Noch offen"
+  finanzen_neue_kategorie_gruppe:
+    name: Finanzen Neue Kategorie Gruppe
+    icon: mdi:shape
+    options:
+      - "Variable Ausgaben"
+      - "Fixkosten"
+      - "Sparen & Anlegen"
+      - "Rückstellung"
+      - "Umlage Gemeinschaftskonto"
+      - "Kredit"
+      - "Erstattung"
+      - "Einnahme"
+      - "Umbuchung (nicht im Budget)"
+  finanzen_fach_tabelle:
+    name: Finanzen Fach Tabelle
+    icon: mdi:table
+    options:
+      - "(noch keine)"
+  finanzen_fach_position_auswahl:
+    name: Finanzen Fach Position Auswahl
+    icon: mdi:format-list-bulleted
+    options:
+      - "– Position wählen –"
+  finanzen_fach_jahr:
+    name: Finanzen Fach Jahr
+    icon: mdi:calendar
+    options:
+      - "2026"
+  finanzen_geplant_wiederholung:
+    name: Finanzen Geplant Wiederholung
+    icon: mdi:repeat
+    options:
+      - "einmalig"
+      - "monatlich"
+      - "alle 3 Monate"
+      - "halbjährlich"
+      - "jährlich"

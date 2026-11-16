@@ -1,0 +1,112 @@
+[
+ {
+  "id": "diverse_rueckstellungen",
+  "titel": "Diverse Rückstellungen (Beispiel)",
+  "typ": "durchschnitt",
+  "kategorie": "rueckstellungen",
+  "zeilen": [
+   {
+    "name": "Kfz-Steuer",
+    "art": "wert",
+    "werte": {
+     "2026": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      240
+     ],
+     "2027": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      240
+     ]
+    }
+   },
+   {
+    "name": "Weihnachtsgeschenke",
+    "art": "wert",
+    "werte": {
+     "2026": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      300,
+      0
+     ],
+     "2027": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      300,
+      0
+     ]
+    }
+   },
+   {
+    "name": "Geburtstage",
+    "art": "wert",
+    "werte": {
+     "2026": [
+      20,
+      0,
+      40,
+      0,
+      30,
+      0,
+      0,
+      50,
+      0,
+      20,
+      0,
+      0
+     ],
+     "2027": [
+      20,
+      0,
+      40,
+      0,
+      30,
+      0,
+      0,
+      50,
+      0,
+      20,
+      0,
+      0
+     ]
+    }
+   }
+  ]
+ }
+]

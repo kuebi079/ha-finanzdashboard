@@ -1,0 +1,297 @@
+"""Finanzen: geplante und vorgemerkte Umsätze für die Tagesvorschau.
+
+Ablage in HA: /config/finanzen/finanzen_geplant.py
+Ein Eintrag bleibt in der Vorschau, bis der echte Bankumsatz (gleiches Konto, gleicher Betrag) auftaucht;
+dann verschwindet er automatisch.  Einträge mit Datum bis heute gelten als "vorgemerkt" (mindern den Stand
+schon heute), spätere als "geplant".  Sie zählen NICHT in E&A, dort zählt erst der echte Umsatz.
+Wiederkehrende Einträge (monatlich, alle 3 Monate, halbjährlich, jährlich) bleiben stehen und rücken nach dem
+echten Umsatz zum nächsten Termin weiter.
+
+Abgänge von Extra-Konten (siehe GEGENKONTO, optional): Ein Abgang, der auf einem Extra-Konto (ohne Bankanbindung) vorgemerkt ist,
+wird nur dort gespeichert. Die Tagesvorschau zeigt ihn zusätzlich als Zugang auf dem Konto, auf das das Geld fließt, und der
+Abgleich sucht den echten Umsatz auf diesem Konto.
+"""
+import calendar
+import datetime as dt
+import re
+import sqlite3
+
+DDL = """CREATE TABLE IF NOT EXISTS geplant (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    konto_id TEXT NOT NULL,
+    datum TEXT NOT NULL,
+    betrag REAL NOT NULL,
+    text TEXT NOT NULL,
+    kategorie_id TEXT,
+    erstellt_am TEXT NOT NULL,
+    wiederholung INTEGER NOT NULL DEFAULT 0,
+    empfaenger TEXT
+)"""
+WIEDERHOLUNG = {"einmalig": 0, "monatlich": 1, "alle 3 Monate": 3, "halbjährlich": 6, "jährlich": 12}
+WIEDERHOLUNG_TEXT = {0: "einmalig", 1: "monatlich", 3: "alle 3 Monate", 6: "halbjährlich", 12: "jährlich"}
+WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+
+# OPTIONAL, ANPASSEN: Extra-Konto (ohne Bankanbindung) -> Konto, auf dem der Abgang als Zugang erscheint und abgeglichen wird.
+# Gilt nur für Abgänge (negativer Betrag) auf dem Extra-Konto. Leer lassen = Verhalten wie bisher. Beispiel:
+#   GEGENKONTO = {"rueckstellungen": "giro", "hauskonto": "gemeinschaft"}
+GEGENKONTO = {}
+
+
+class GeplantFehler(ValueError):
+    pass
+
+
+def _tabelle(con):
+    con.execute(DDL)
+    spalten = [r[1] for r in con.execute("PRAGMA table_info(geplant)")]
+    if "wiederholung" not in spalten:
+        con.execute("ALTER TABLE geplant ADD COLUMN wiederholung INTEGER NOT NULL DEFAULT 0")
+    if "empfaenger" not in spalten:
+        con.execute("ALTER TABLE geplant ADD COLUMN empfaenger TEXT")
+
+
+def _norm(text):
+    return re.sub(r"[^a-z0-9]", "", (text or "").lower())
+
+
+def _plus_monate(datum, n, tag=None):
+    tag = tag or datum.day
+    idx = datum.year * 12 + (datum.month - 1) + n
+    j, m = idx // 12, idx % 12 + 1
+    return dt.date(j, m, min(tag, calendar.monthrange(j, m)[1]))
+
+
+def _jetzt():
+    return dt.datetime.now().replace(microsecond=0).isoformat(sep=" ")
+
+
+def _datum(text):
+    try:
+        return dt.date.fromisoformat(str(text)[:10])
+    except ValueError:
+        raise GeplantFehler(f"Ungültiges Datum: {text}")
+
+
+def _konto(con, wert):
+    r = con.execute("SELECT id FROM konten WHERE id=? OR name=?", (wert, wert)).fetchone()
+    if not r:
+        raise GeplantFehler(f"Unbekanntes Konto: {wert}")
+    return r["id"]
+
+
+def anlegen(con, datum, konto, betrag, text, art="ausgabe", kategorie=None, wiederholung="einmalig"):
+    _tabelle(con)
+    d = _datum(datum)
+    try:
+        b = abs(float(str(betrag).replace(",", ".")))
+    except ValueError:
+        raise GeplantFehler(f"Ungültiger Betrag: {betrag}")
+    if b == 0:
+        raise GeplantFehler("Betrag darf nicht 0 sein")
+    text = " ".join((text or "").split())
+    if not text:
+        raise GeplantFehler("Bitte einen Text (Händler / Notiz) eintragen")
+    b = round(-b if art != "einnahme" else b, 2)
+    kat = None
+    if kategorie not in (None, "", "(keine)", "—"):
+        r = con.execute("SELECT id FROM kategorien WHERE id=? OR name=?", (kategorie, kategorie)).fetchone()
+        kat = r["id"] if r else None
+    w = WIEDERHOLUNG.get(wiederholung, wiederholung if isinstance(wiederholung, int) else 0)
+    if w not in WIEDERHOLUNG_TEXT:
+        w = 0
+    cur = con.execute("INSERT INTO geplant (konto_id, datum, betrag, text, kategorie_id, erstellt_am, wiederholung) VALUES (?,?,?,?,?,?,?)",
+                      (_konto(con, konto), d.isoformat(), b, text, kat, _jetzt(), w))
+    con.commit()
+    return {"id": cur.lastrowid, "betrag": b}
+
+
+def loeschen(con, id):
+    _tabelle(con)
+    con.execute("DELETE FROM geplant WHERE id=?", (int(id),))
+    con.commit()
+    return {"id": int(id)}
+
+
+def datum_aendern(con, id, datum):
+    """Datum eines geplanten/vorgemerkten Eintrags ändern (bei wiederkehrenden: Starttermin, alle Folgetermine ziehen mit)."""
+    _tabelle(con)
+    d = _datum(datum)
+    if not con.execute("SELECT 1 FROM geplant WHERE id=?", (int(id),)).fetchone():
+        raise GeplantFehler(f"Eintrag {id} existiert nicht (mehr)")
+    con.execute("UPDATE geplant SET datum=? WHERE id=?", (d.isoformat(), int(id)))
+    con.commit()
+    return {"id": int(id), "datum": d.isoformat()}
+
+
+def empfaenger_setzen(con, id, empfaenger):
+    """Empfänger-Stichwort eines Eintrags setzen (leer = nur nach Betrag zuordnen). Der Planbetrag bleibt unverändert."""
+    _tabelle(con)
+    e = " ".join((empfaenger or "").split())
+    if e and len(_norm(e)) < 3:
+        raise GeplantFehler("Das Stichwort ist zu kurz (mindestens 3 Buchstaben oder Ziffern)")
+    if not con.execute("SELECT 1 FROM geplant WHERE id=?", (int(id),)).fetchone():
+        raise GeplantFehler(f"Eintrag {id} existiert nicht (mehr)")
+    con.execute("UPDATE geplant SET empfaenger=? WHERE id=?", (e or None, int(id)))
+    con.commit()
+    return {"id": int(id), "empfaenger": e}
+
+
+def abgleichen(con, heute=None):
+    """Einträge entfernen, zu denen der echte Bankumsatz da ist (gleiches Konto, jeder Umsatz nur einmal).
+    Wiederkehrende Einträge bleiben und rücken zum nächsten Termin weiter.
+
+    Abgänge auf einem Extra-Konto (GEGENKONTO) werden gegen den Zugang auf dem Gegenkonto abgeglichen
+    (gleicher Betrag mit umgekehrtem Vorzeichen).
+
+    Drei Durchgänge, damit sich die Einträge nicht gegenseitig Umsätze wegnehmen:
+      1. exakter Betrag (alle Einträge),
+      2. Empfänger: Einträge mit Stichwort (z. B. „octopus“) nehmen den Umsatz, dessen Gegenpartei/Verwendungszweck das Stichwort
+         enthält, egal wie hoch der Betrag ist (schwankende Beträge); der Planbetrag bleibt in der Planung,
+      3. 3 % Toleranz für Wiederkehrende ohne Stichwort (Preisänderungen).
+    Unter mehreren Treffern gewinnt der betragsnächste, bei Gleichstand der zeitlich nächste zum Termin."""
+    _tabelle(con)
+    heute = heute or dt.date.today()
+    benutzt, entfernt, erledigt = set(), [], set()
+    plaene = con.execute("SELECT * FROM geplant ORDER BY datum, id").fetchall()
+
+    def suche(g, modus):
+        w = g["wiederholung"]
+        d = _datum(g["datum"])
+        # Abgang auf einem Extra-Konto: der echte Umsatz ist der Zugang auf dem Gegenkonto
+        umgeleitet = g["betrag"] < 0 and g["konto_id"] in GEGENKONTO
+        konto = GEGENKONTO[g["konto_id"]] if umgeleitet else g["konto_id"]
+        soll = -g["betrag"] if umgeleitet else g["betrag"]
+        if w:
+            ab = d - dt.timedelta(days=6)
+        else:
+            ab = max(d - dt.timedelta(days=3), _datum(g["erstellt_am"]) - dt.timedelta(days=1))
+        bis = max(d, heute) + dt.timedelta(days=3)
+        toleranz = abs(soll) * 0.03 + 0.01 if modus == "toleranz" else 0.005
+        if modus == "empfaenger":
+            stichwort = _norm(g["empfaenger"])
+            if len(stichwort) < 3:
+                return None
+            kandidaten = [b for b in con.execute(
+                """SELECT id, datum, betrag, gegenpartei, verwendungszweck FROM buchungen
+                   WHERE quelle='bank' AND konto_id=? AND datum BETWEEN ? AND ?""",
+                (konto, ab.isoformat(), bis.isoformat())).fetchall()
+                if b["id"] not in benutzt and b["betrag"] * soll > 0
+                and stichwort in _norm(f"{b['gegenpartei'] or ''} {b['verwendungszweck'] or ''}")]
+        else:
+            kandidaten = [b for b in con.execute(
+                """SELECT id, datum, betrag, gegenpartei FROM buchungen WHERE quelle='bank' AND konto_id=? AND datum BETWEEN ? AND ?
+                   AND ABS(betrag-?)<=?""",
+                (konto, ab.isoformat(), bis.isoformat(), soll, toleranz)).fetchall() if b["id"] not in benutzt]
+        if not kandidaten:
+            return None
+        return min(kandidaten, key=lambda b: (round(abs(b["betrag"] - soll), 2),
+                                              abs((_datum(b["datum"]) - d).days), b["datum"], b["id"]))
+
+    def uebernehmen(g, treffer):
+        benutzt.add(treffer["id"])
+        erledigt.add(g["id"])
+        w = g["wiederholung"]
+        d = _datum(g["datum"])
+        if w:
+            neu = _plus_monate(d, w, d.day)            # der Termin ist erledigt: mindestens ein Schritt weiter
+            while neu <= _datum(treffer["datum"]) + dt.timedelta(days=3):
+                neu = _plus_monate(neu, w, d.day)
+            con.execute("UPDATE geplant SET datum=? WHERE id=?", (neu.isoformat(), g["id"]))
+        else:
+            con.execute("DELETE FROM geplant WHERE id=?", (g["id"],))
+            entfernt.append(g["text"])
+
+    for g in plaene:                                   # 1. exakter Betrag
+        t = suche(g, "genau")
+        if t:
+            uebernehmen(g, t)
+    for g in plaene:                                   # 2. Empfänger-Stichwort
+        if g["id"] in erledigt or not g["empfaenger"]:
+            continue
+        t = suche(g, "empfaenger")
+        if t:
+            uebernehmen(g, t)
+    for g in plaene:                                   # 3. Toleranz für Wiederkehrende ohne Stichwort
+        if g["id"] in erledigt or not g["wiederholung"] or g["empfaenger"]:
+            continue
+        t = suche(g, "toleranz")
+        if t:
+            uebernehmen(g, t)
+    for g in plaene:
+        d = _datum(g["datum"])
+        schwelle = 20 if g["empfaenger"] else 10       # Einträge mit Stichwort warten länger (Abbuchung kommt später im Monat)
+        if g["id"] not in erledigt and g["wiederholung"] and (heute - d).days > schwelle:
+            neu = d      # kein Umsatz gefunden: Termin stillschweigend weiterrücken, damit die Vorschau nicht stehen bleibt
+            while (heute - neu).days > schwelle:
+                neu = _plus_monate(neu, g["wiederholung"], d.day)
+            con.execute("UPDATE geplant SET datum=? WHERE id=?", (neu.isoformat(), g["id"]))
+    con.commit()
+    return {"entfernt": entfernt}
+
+
+def posten(con, konto_id, heute, ende=None):
+    """Einträge eines Kontos: (wirksames Datum, Eintrag, vorgemerkt?); Wiederkehrende bis 'ende' vervielfacht."""
+    _tabelle(con)
+    ende = ende or heute + dt.timedelta(days=120)
+    ergebnis = []
+    for g in con.execute("SELECT * FROM geplant WHERE konto_id=? ORDER BY datum, id", (konto_id,)).fetchall():
+        d = _datum(g["datum"])
+        ergebnis.append((max(d, heute), g, d <= heute))
+        w = g["wiederholung"]
+        if w:
+            k = 1
+            while True:
+                n = _plus_monate(d, k * w, d.day)
+                if n > ende:
+                    break
+                ergebnis.append((n, g, False))
+                k += 1
+    return ergebnis
+
+
+def _de(d):
+    return f"{WOCHENTAGE[d.weekday()]} {d.day:02d}.{d.month:02d}."
+
+
+def uebersicht(con, heute=None):
+    """Seiten für die Tabellenkarte (eine Seite). Spaltenreihenfolge: Datum (mit Knöpfen), Betrag, dann der Rest."""
+    _tabelle(con)
+    heute = heute or dt.date.today()
+    namen = {r["id"]: r["name"] for r in con.execute("SELECT id, name FROM konten")}
+    zeilen = []
+    for g in con.execute("SELECT * FROM geplant ORDER BY datum, id").fetchall():
+        d = _datum(g["datum"])
+        status = "vorgemerkt" if d <= heute else "geplant"
+        zeilen.append({"datum": _de(d), "datum_iso": d.isoformat(), "text": g["text"], "konto": namen.get(g["konto_id"], g["konto_id"]),
+                       "status": status if not g["wiederholung"] else WIEDERHOLUNG_TEXT.get(g["wiederholung"], status),
+                       "betrag": g["betrag"], "kopie": True, "_key": {"id": g["id"]}, "empfaenger": g["empfaenger"] or "",
+                       "_c": "diff"})
+    summe = round(sum(z["betrag"] for z in zeilen), 2)
+    summe_text = f"{summe:,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
+    seite = {
+        "tab": f"Geplant ({len(zeilen)})", "titel": "Geplant & vorgemerkt",
+        "hinweis": ("Einmalige Einträge verschwinden, sobald der echte Umsatz mit gleichem Betrag auf dem Konto "
+                    "erscheint; wiederkehrende rücken dann zum nächsten Termin weiter. ✕ (zweimal tippen) löscht einen Eintrag, "
+                    "📅 ändert das Datum, ✎ setzt ein Empfänger-Stichwort (z. B. octopus): dann gilt ein Umsatz dieses Empfängers als erledigt, auch bei anderem Betrag. "
+                    "Ein Abgang auf einem Extra-Konto erscheint (wenn GEGENKONTO gepflegt ist) automatisch als Zugang auf dem Gegenkonto; "
+                    "erledigt ist er, wenn dieser Zugang gebucht ist. "
+                    f"Summe der angezeigten Einträge: {summe_text}") if zeilen
+        else "Noch nichts eingetragen. Unten Datum, Art, Betrag, Konto und Text wählen und „Vormerken“ tippen.",
+        "spalten": [{"k": "datum", "t": "Datum", "w": "name", "fmt": "text",
+                     "aktion": {"label": "✕", "dienst": "pyscript.finanzen_geplant_loeschen"}},
+                    {"k": "betrag", "t": "Betrag", "fmt": "eur", "w": "16%", "color": "diff"},
+                    {"k": "text", "t": "Text", "txt": True, "fmt": "text", "w": "26%"},
+                    {"k": "konto", "t": "Konto", "txt": True, "fmt": "text", "w": "16%"},
+                    {"k": "empfaenger", "t": "Empfänger", "txt": True, "fmt": "text", "w": "14%"},
+                    {"k": "status", "t": "Art", "txt": True, "fmt": "text", "w": "14%"}],
+        "dienst": "pyscript.finanzen_geplant_loeschen", "zeilen": zeilen}
+    return {"seiten": [seite], "anzahl": len(zeilen), "berechnet": _jetzt()}
+
+
+def ausfuehren(db_pfad, name, *args, **kwargs):
+    con = sqlite3.connect(db_pfad, timeout=20)
+    con.row_factory = sqlite3.Row
+    try:
+        return globals()[name](con, *args, **kwargs)
+    finally:
+        con.close()

@@ -1,0 +1,45 @@
+{% macro eur(wert) -%}
+{%- if wert is none or wert in ('unknown', 'unavailable', '') -%}–
+{%- else -%}
+{{- '{:,.2f}'.format(wert | float(0)).replace(',', '#').replace('.', ',').replace('#', '.') }} €
+{%- endif -%}
+{%- endmacro %}
+
+{# eur0 hieß früher "ohne Nachkommastellen"; jetzt wie eur2 (immer zwei Nachkommastellen), damit alte Aufrufe konsistent bleiben #}
+{% macro eur0(wert) -%}
+{%- if wert is none or wert in ('unknown', 'unavailable', '') -%}–
+{%- else -%}
+{{- '{:,.2f}'.format(wert | float(0)).replace(',', '#').replace('.', ',').replace('#', '.') }}
+{%- endif -%}
+{%- endmacro %}
+
+{% macro eur2(wert) -%}
+{%- if wert is none or wert in ('unknown', 'unavailable', '') -%}–
+{%- else -%}
+{{- '{:,.2f}'.format(wert | float(0)).replace(',', '#').replace('.', ',').replace('#', '.') }}
+{%- endif -%}
+{%- endmacro %}
+
+{% macro pct(wert) -%}
+{%- if wert is none or wert in ('unknown', 'unavailable', '') -%}–
+{%- else -%}
+{{- '{:,.2f}'.format(wert | float(0)).replace(',', '#').replace('.', ',').replace('#', '.') }} %
+{%- endif -%}
+{%- endmacro %}
+
+{% macro monat_kurz(schluessel) -%}
+{%- set namen = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'] -%}
+{{- namen[(schluessel[5:7] | int) - 1] }} {{ schluessel[2:4] -}}
+{%- endmacro %}
+
+{% macro summe0(werte) -%}
+{%- set ns = namespace(s=0) -%}
+{%- for w in werte -%}{%- if w is not none -%}{%- set ns.s = ns.s + w -%}{%- endif -%}{%- endfor -%}
+{{- eur2(ns.s) -}}
+{%- endmacro %}
+
+{% macro summe2(werte) -%}
+{%- set ns = namespace(s=0) -%}
+{%- for w in werte -%}{%- if w is not none -%}{%- set ns.s = ns.s + w -%}{%- endif -%}{%- endfor -%}
+{{- eur2(ns.s) -}}
+{%- endmacro %}

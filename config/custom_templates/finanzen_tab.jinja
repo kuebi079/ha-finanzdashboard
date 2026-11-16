@@ -1,0 +1,36 @@
+{% from 'finanzen.jinja' import eur2, summe2 %}
+{% from 'finanzen_ea.jinja' import ea_zeile %}
+
+{% macro pro_woche(werte) -%}
+{%- set w = namespace(l=[]) -%}
+{%- for v in werte %}{% set w.l = w.l + [(v / 4.33) if v is number else none] %}{% endfor -%}
+{{ w.l | tojson }}
+{%- endmacro %}
+
+{#- Die Tabelle steckt in einem aufklappbaren Block (details, id fin-ea-<Jahr>); finanzen-ea-sticky.js merkt sich auf oder zu.
+    Positionen mit einer Fach-Tabelle (sensor.finanzen_fach_ziele) sind Links auf diese Tabelle im selben Jahr. -#}
+{% macro ea_tabelle(jahr) -%}
+{%- set s = 'sensor.finanzen_ea_' ~ jahr -%}
+{%- set k = state_attr(s, 'kennzahlen') -%}
+{%- set zeilen = state_attr(s, 'zeilen') -%}
+{%- set ziele = state_attr('sensor.finanzen_fach_ziele', 'ziele') or {} -%}
+{%- set th = 'padding:3px 6px;text-align:right;position:sticky;top:0;z-index:2;background:var(--card-background-color,#fff);border-bottom:2px solid var(--divider-color,#888);' -%}
+{%- set th1 = 'padding:3px 8px;text-align:left;position:sticky;top:0;left:0;z-index:3;background:var(--card-background-color,#fff);border-bottom:2px solid var(--divider-color,#888);border-right:1px solid var(--divider-color,#888);' -%}
+<details open id="fin-ea-{{ jahr }}"><summary>Einnahmen &amp; Ausgaben {{ jahr }}</summary>
+<p>Planwerte in €. Korrekturen unter Erfassen. Positionen mit Unterstrich führen zur Tabelle, aus der ihr Plan kommt.</p>
+<div style="overflow:auto;max-height:80vh;font-size:12px;">
+<table style="border-collapse:separate;border-spacing:0;width:100%;"><tr><th style="{{ th1 }}">Position</th>
+{%- for m in ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'] %}<th style="{{ th }}">{{ m }}</th>{% endfor -%}
+<th style="{{ th }}">Jahr</th></tr>
+{%- for z in zeilen %}{% if z.gruppe not in ['variabel', 'umbuchung'] and not (jahr | int == 2026 and z.summe_plan == 0) %}{{ ea_zeile(z.name, z.plan, eur2(z.summe_plan), false, false, (jahr ~ '|' ~ ziele[z.id]) if ziele[z.id] is defined else '') }}{% endif %}{% endfor -%}
+{{ ea_zeile('Summe fixe Ausgaben', k.fixkosten, summe2(k.fixkosten), true) }}
+{{- ea_zeile('Aus Gehalt frei verfügbar', k.frei_verfuegbar, summe2(k.frei_verfuegbar), true) }}
+{{- ea_zeile('Wochenbudget', k.wochenbudget, '', false, true) }}
+{%- for z in zeilen %}{% if z.gruppe in ['variabel'] and z.summe_plan %}{{ ea_zeile(z.name ~ ' (pro Woche)', pro_woche(z.plan) | from_json, '', false, true) }}{% endif %}{% endfor -%}
+{{ ea_zeile('Variable Ausgaben pro Woche', pro_woche(k.variabel_plan) | from_json, '', true, true) }}
+{{- ea_zeile('Rest pro Woche', pro_woche(k.rest) | from_json, '', true, true) }}
+{{- ea_zeile('Variable Ausgaben gesamt (Monat)', k.variabel_plan, summe2(k.variabel_plan)) }}
+{{- ea_zeile('Rest nach variablen Ausgaben (Monat)', k.rest, summe2(k.rest), true) }}</table>
+</div>
+</details>
+{%- endmacro %}

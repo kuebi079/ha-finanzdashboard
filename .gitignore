@@ -1,0 +1,15 @@
+# Finanzdaten und Zugangsdaten gehören NIE ins Repository
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.db.*
+.finanzen_keys/
+*.pem
+*.key
+secrets.yaml
+pp_debug.json
+__pycache__/
+*.pyc
+demo/
+*.bak

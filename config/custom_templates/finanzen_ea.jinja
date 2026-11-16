@@ -1,0 +1,14 @@
+{% from 'finanzen.jinja' import eur2, summe2 %}
+
+{#- ziel = "Jahr|Tabellentitel": macht den Namen zum Link auf die Fach-Tabelle (Reiter Tabellen). Das Ziel steht hinter # in der Adresse
+    (Attribute wie data-* entfernt der Markdown-Renderer); finanzen-ea-sticky.js liest es und wählt Jahr und Tabelle vor -#}
+{% macro ea_zeile(name, werte, jahr_wert, fett=false, kursiv=false, ziel='') -%}
+{%- set td = 'padding:2px 6px;white-space:nowrap;text-align:right;' -%}
+{%- set td1 = 'padding:2px 8px;white-space:nowrap;text-align:left;position:sticky;left:0;z-index:1;background:var(--card-background-color,#fff);border-right:1px solid var(--divider-color,#888);' -%}
+{%- set auf = ('<b>' if fett else '') ~ ('<i>' if kursiv else '') -%}
+{%- set zu = ('</i>' if kursiv else '') ~ ('</b>' if fett else '') -%}
+{%- set anzeige = ('<a href="/finanzen-dashboard/tabellen#fin=' ~ (ziel | urlencode) ~ '" title="Zur Tabelle">' ~ name ~ '</a>') if ziel else name -%}
+<tr><td style="{{ td1 }}">{{ auf }}{{ anzeige }}{{ zu }}</td>
+{%- for v in werte %}<td style="{{ td }}">{{ auf }}{{ eur2(v) }}{{ zu }}</td>{% endfor -%}
+<td style="{{ td }}"><b>{{ ('<i>' if kursiv else '') }}{{ jahr_wert }}{{ ('</i>' if kursiv else '') }}</b></td></tr>
+{%- endmacro %}
