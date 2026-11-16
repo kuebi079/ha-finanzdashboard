@@ -11,6 +11,7 @@ const ESC = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":
 const EUR = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const eur = (n) => EUR.format(Number(n || 0));
 const de = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "");
+const BESTELLLINK = (nr) => `https://www.amazon.de/your-orders/order-details?orderID=${encodeURIComponent(nr)}&ref=ppx_yo2ov_dt_b_fed_order_details`;
 const LEER = () => ({ gegenparteien: [], stichwoerter: [], ausschluesse: [], verwendungszweck: false, konten: [] });
 
 class FinanzenStatistikCard extends HTMLElement {
@@ -153,6 +154,8 @@ class FinanzenStatistikCard extends HTMLElement {
       .zwei { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px }
       @container (max-width:420px) { .zwei { grid-template-columns:1fr } }
       .hinweis { margin-top:8px; font-size:14px }
+      .notiz { font-size:.9em; font-style:italic; overflow-wrap:anywhere }
+      a.bestell { text-decoration:none }
       details.ums > summary { cursor:pointer; font-weight:600; margin:12px 0 4px }
       .u { display:grid; grid-template-columns:5.2em 6.5em 1fr; gap:4px 8px; padding:4px 0; border-top:1px solid var(--divider-color,#444) }
       .u .betrag { text-align:right; font-variant-numeric:tabular-nums }
@@ -427,7 +430,10 @@ class FinanzenStatistikCard extends HTMLElement {
     // Standard: auf breiter Karte (Desktop) ausgeklappt, schmal (Handy) eingeklappt; Wahl des Nutzers bleibt erhalten.
     const offen = this._listeOffen !== undefined ? this._listeOffen : this.getBoundingClientRect().width >= 700;
     const zeilen = u.zeilen.map((z) => `<div class="u"><div>${de(z.datum)}</div><div class="betrag">${eur(z.betrag)}</div>` +
-      `<div class="text"><b>${ESC(z.gegenpartei)}</b>${z.verwendungszweck ? `<br><span class="klein">${ESC(z.verwendungszweck)}</span>` : ""}` +
+      `<div class="text"><b>${ESC(z.gegenpartei)}</b>` +
+      (z.bestellnr ? ` <a class="bestell" href="${BESTELLLINK(z.bestellnr)}" target="_blank" rel="noopener noreferrer" title="Bestellung ${ESC(z.bestellnr)} bei Amazon öffnen">🛒</a>` : "") +
+      (z.verwendungszweck ? `<br><span class="klein">${ESC(z.verwendungszweck)}</span>` : "") +
+      (z.notiz ? `<br><span class="notiz">📝 ${ESC(z.notiz)}</span>` : "") +
       `<br><span class="klein">${ESC(z.konto)}</span></div></div>`).join("");
     const mehr = u.anzahl > u.angezeigt ? `<div class="klein">Es werden die neuesten ${u.angezeigt} von ${u.anzahl} Umsätzen angezeigt.</div>` : "";
     el.innerHTML = `<details class="ums"${offen ? " open" : ""}><summary>Einzelumsätze (${u.anzahl})</summary>${zeilen}${mehr}</details>`;

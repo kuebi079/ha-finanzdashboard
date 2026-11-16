@@ -66,10 +66,10 @@ def con():
     c.close()
 
 
-def buche(con, datum, betrag, gegenpartei, kat=None, konto="giro", zweck=None, ende=None, gegenkonto=None, vorgemerkt=0):
+def buche(con, datum, betrag, gegenpartei, kat=None, konto="giro", zweck=None, ende=None, gegenkonto=None, vorgemerkt=0, notiz=None):
     con.execute("INSERT INTO buchungen (datum, konto_id, betrag, gegenpartei, verwendungszweck, kategorie_id, quelle, gegen_ende,"
-                " gegenkonto_id, vorgemerkt) VALUES (?,?,?,?,?,?, 'bank', ?,?,?)",
-                (datum, konto, betrag, gegenpartei, zweck, kat, ende, gegenkonto, vorgemerkt))
+                " gegenkonto_id, vorgemerkt, notiz) VALUES (?,?,?,?,?,?, 'bank', ?,?,?,?)",
+                (datum, konto, betrag, gegenpartei, zweck, kat, ende, gegenkonto, vorgemerkt, notiz))
 
 
 def regel(**kw):
@@ -314,7 +314,7 @@ def test_umsaetze_neueste_zuerst_mit_zweck_und_konto(con):
     u = umsaetze(con, regel(gegenparteien=["Bäcker A"], konten=["giro", "gk"]), "2026-11-01", "2026-11-30")
     assert [z["datum"] for z in u["zeilen"]] == ["2026-11-10", "2026-11-03"]
     assert u["zeilen"][1] == {"datum": "2026-11-03", "betrag": 5.0, "gegenpartei": "Bäcker A", "verwendungszweck": "Brötchen",
-                              "konto": "Girokonto"}
+                              "konto": "Girokonto", "notiz": "", "bestellnr": None}
     assert u["zeilen"][0]["konto"] == "Gemeinschaftskonto"
     assert u["anzahl"] == 2 and u["angezeigt"] == 2
 
@@ -544,3 +544,27 @@ def test_nur_ausgabenkonten_waehlbar(con):
     assert [k["id"] for k in fs.konten_liste(con)] == ["giro", "gk", "bar", "kk"]
     buche(con, "2026-11-01", -10, "Bank", konto="tg")
     assert fs.auswahl(con, regel(gegenparteien=["Bank"], konten=["tg"])) == []
+
+
+# --------------------------------------------------------------------------- Notiz und Amazon-Bestellnummer je Einzelumsatz
+def test_umsaetze_notiz_wird_mitgeliefert(con):
+    buche(con, "2026-11-03", -5.0, "Bäcker A", notiz="Geburtstagskuchen")
+    buche(con, "2026-11-04", -5.0, "Bäcker A", notiz="   ")
+    z = {r["datum"]: r["notiz"] for r in umsaetze(con, None, "2026-11-01", "2026-11-30")["zeilen"]}
+    assert z == {"2026-11-03": "Geburtstagskuchen", "2026-11-04": ""}
+
+
+def test_umsaetze_bestellnummer_nur_bei_amazon_mit_nummer(con):
+    amazon = regel(gegenparteien=["AMAZON PAYMENTS EUROPE S.C.A.", "Bäcker A"])
+    buche(con, "2026-11-03", -20.0, "AMAZON PAYMENTS EUROPE S.C.A.",
+          zweck="mandatereference:x,creditorid:y,remittanceinformation:028-4654924-1234567 AMZN Mktp DE")
+    buche(con, "2026-11-04", -9.0, "AMAZON PAYMENTS EUROPE S.C.A.", zweck="remittanceinformation:AMZN Mktp DE ohne Nummer")
+    buche(con, "2026-11-05", -5.0, "Bäcker A", zweck="Beleg 111-2222222-3333333")   # Nummer, aber kein Amazon
+    z = {r["datum"]: r["bestellnr"] for r in umsaetze(con, amazon, "2026-11-01", "2026-11-30")["zeilen"]}
+    assert z == {"2026-11-03": "028-4654924-1234567", "2026-11-04": None, "2026-11-05": None}
+
+
+def test_umsaetze_bestellnummer_auch_aus_langem_zweck(con):
+    # Die Anzeige kürzt auf 160 Zeichen, die Nummer wird aber aus dem vollständigen Text gesucht
+    buche(con, "2026-11-03", -20.0, "Bäcker A", zweck="Amazon " + "x" * 200 + " 028-4654924-1234567")
+    assert umsaetze(con, None, "2026-11-01", "2026-11-30")["zeilen"][0]["bestellnr"] == "028-4654924-1234567"

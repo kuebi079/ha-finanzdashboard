@@ -5,6 +5,7 @@ Reines Python ohne Home-Assistant-Abhängigkeit; die Dienste in pyscript/finanze
 `ausfuehren(db_pfad, name, ...)` über task.executor auf.
 """
 import calendar
+import re
 import json
 import sqlite3
 import datetime as dt
@@ -91,7 +92,8 @@ def _basis(con, konten=None):
         filter_.append("NOT (c.id IS NULL AND b.gegen_ende IS NOT NULL AND b.gegen_ende IN (SELECT ende FROM eigene_konten))")
     zusatz = "".join(f" AND {f}" for f in filter_)
     ids = _konten_ids(con, konten)
-    sql = f"""SELECT b.id, b.datum, b.betrag, b.gegenpartei, b.verwendungszweck, k.name AS konto
+    notiz = "b.notiz" if "notiz" in spalten else "NULL"
+    sql = f"""SELECT b.id, b.datum, b.betrag, b.gegenpartei, b.verwendungszweck, {notiz} AS notiz, k.name AS konto
               FROM buchungen b JOIN konten k ON k.id=b.konto_id LEFT JOIN kategorien c ON c.id=b.kategorie_id
               WHERE b.konto_id IN ({",".join("?" * len(ids))})
                 AND COALESCE(c.gruppe,'')<>'umbuchung'
@@ -127,7 +129,7 @@ def auswahl(con, regel):
         heu = (r["gegenpartei"] or "") + (" " + (r["verwendungszweck"] or "") if mit_zweck else "")
         if name in exakt or any(_enthaelt(heu, w) for w in woerter):
             treffer.append({"id": r["id"], "datum": r["datum"], "betrag": r["betrag"], "gegenpartei": r["gegenpartei"],
-                            "verwendungszweck": r["verwendungszweck"], "konto": r["konto"]})
+                            "verwendungszweck": r["verwendungszweck"], "notiz": r["notiz"], "konto": r["konto"]})
     return treffer
 
 
@@ -225,6 +227,19 @@ def _zweck_kurz(text, grenze=160):
     return t if len(t) <= grenze else t[:grenze - 1].rstrip() + "…"
 
 
+_AMAZON = re.compile(r"amazon|amzn", re.I)
+_BESTELLNR = re.compile(r"(?:^|\D)(\d{3}-\d{7}-\d{7})(?!\d)")   # wie in finanzen-notiz.js (Umsatzliste)
+
+
+def _bestellnr(gegenpartei, zweck):
+    """Amazon-Bestellnummer (###-#######-#######) – nur wenn Amazon/AMZN im Text vorkommt, gesucht im vollständigen Text."""
+    t = f"{gegenpartei or ''} {zweck or ''}"
+    if not _AMAZON.search(t):
+        return None
+    m = _BESTELLNR.search(t)
+    return m.group(1) if m else None
+
+
 def umsaetze(con, regel, von=None, bis=None, heute=None, limit=300):
     """Einzelumsätze der Auswahl im Zeitraum von berechne(): neueste zuerst, Vorzeichen wie in der Anzeige (Ausgaben positiv,
     Erstattungen negativ; bei Netto-Einnahmen umgekehrt). Mehr als `limit` Zeilen werden abgeschnitten (anzahl = Gesamtzahl)."""
@@ -236,7 +251,9 @@ def umsaetze(con, regel, von=None, bis=None, heute=None, limit=300):
     rows = [r for r in auswahl(con, regel) if z["von"] <= r["datum"][:10] <= z["bis"]]
     rows.sort(key=lambda r: (r["datum"], r["id"]), reverse=True)
     zeilen = [{"datum": r["datum"][:10], "betrag": round(vz * r["betrag"], 2), "gegenpartei": r["gegenpartei"],
-               "verwendungszweck": _zweck_kurz(r["verwendungszweck"]), "konto": r["konto"]} for r in rows[:max(0, int(limit))]]
+               "verwendungszweck": _zweck_kurz(r["verwendungszweck"]), "konto": r["konto"],
+               "notiz": (r["notiz"] or "").strip(), "bestellnr": _bestellnr(r["gegenpartei"], r["verwendungszweck"])}
+              for r in rows[:max(0, int(limit))]]
     return {"zeilen": zeilen, "anzahl": len(rows), "angezeigt": len(zeilen), "art": e["art"]}
 
 
