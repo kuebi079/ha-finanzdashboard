@@ -112,7 +112,7 @@ Alle Dienste liefern `{"ok": true, …}` oder `{"ok": false, "fehler": "…"}`. 
 
 ### Statistik (`finanzen_statistik.py`)
 
-Unter dem Ergebnis listet die Karte die Einzelumsätze der Auswahl (`_umsaetze`, neueste zuerst, höchstens 300 Zeilen, Vorzeichen wie das Ergebnis; Verwendungszweck bei Bank-Rohtext auf `remittanceinformation` gekürzt). Die Stichwortsuche vergleicht Umlaute als Grundbuchstabe und als ae/oe/ue, damit „bäcker“ auch „BAECKER“ findet.
+Unter dem Ergebnis listet die Karte die Einzelumsätze der Auswahl (`_umsaetze`, neueste zuerst, höchstens 300 Zeilen, Vorzeichen wie das Ergebnis; Verwendungszweck bei Bank-Rohtext auf `remittanceinformation` gekürzt; dazu `notiz` und `bestellnr`, die Nummer ###-#######-####### nur bei Amazon/AMZN im vollständigen Text). Die Stichwortsuche vergleicht Umlaute als Grundbuchstabe und als ae/oe/ue, damit „bäcker“ auch „BAECKER“ findet.
 
 `custom:finanzen-statistik-card` ruft die Dienste `pyscript.finanzen_stat_konten`, `_gegenparteien`, `_trefferliste`, `_berechnen`, `_umsaetze`, `_speichern`, `_liste`, `_laden`, `_umbenennen` und `_loeschen` per WebSocket (`return_response: true`) auf. Sie laufen wie die App-Schnittstelle mit `supports_response="only"` und antworten mit `{"ok": true, …}` oder `{"ok": false, "fehler": "…"}`. Die Logik steht in `finanzen/finanzen_statistik.py` (kein Home-Assistant-Bezug, getestet in `tests/test_statistik.py`); der Wrapper `pyscript/finanzen_statistik.py` lädt das Modul bei jedem Aufruf neu und führt es über `task.executor` aus. Es gibt keine Sensoren und keine Attribute, nichts landet im Zustandsspeicher oder im Recorder.
 
