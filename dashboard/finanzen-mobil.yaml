@@ -234,26 +234,33 @@ views:
       heading_style: title
       icon: mdi:cash-plus
       type: heading
+    - content: 'Eine Maske für alles. **Girokonto und Gemeinschaftskonto** (sowie Extra-Konten mit Gegenkonto): Der Eintrag wird vorgemerkt, zählt
+        sofort im Stand der Tagesvorschau und verschwindet von selbst, sobald der Bankumsatz da ist. **Bargeld und Karten** ohne Bankanbindung:
+        Der Eintrag wird direkt gebucht. Eine Wiederholung gibt es nur bei vorgemerkten Konten. Kategorie leer lassen = automatisch.'
+      text_only: true
+      type: markdown
     - entities:
-      - entity: input_datetime.finanzen_buchung_datum
-        name: Datum
-      - entity: input_select.finanzen_buchung_art
-        name: Art
-      - entity: input_number.finanzen_buchung_betrag
-        name: Betrag
       - entity: input_select.finanzen_buchung_konto
         name: Konto
-      - entity: input_select.finanzen_buchung_kategorie
-        name: Kategorie
+      - entity: input_select.finanzen_buchung_art
+        name: Art
+      - entity: input_datetime.finanzen_buchung_datum
+        name: Datum
+      - entity: input_number.finanzen_buchung_betrag
+        name: Betrag
       - entity: input_text.finanzen_buchung_text
         name: Händler / Notiz
+      - entity: input_select.finanzen_geplant_wiederholung
+        name: Wiederholung
+      - entity: input_select.finanzen_buchung_kategorie
+        name: Kategorie (leer = automatisch)
       state_color: false
       type: entities
     - icon: mdi:check-circle
-      label: Buchen
+      label: Erfassen
       tap_action:
         action: perform-action
-        perform_action: pyscript.finanzen_formular_buchen
+        perform_action: pyscript.finanzen_erfassen
       type: shortcut
     type: grid
   - cards:
@@ -549,29 +556,14 @@ views:
         icon: mdi:calendar-plus
         type: heading
       - content: Vorgemerkte Umsätze (Datum heute oder früher) mindern den Stand sofort, geplante Überweisungen und Einnahmen wirken ab ihrem
-          Datum. Sobald der echte Umsatz mit gleichem Betrag auf dem Konto erscheint, verschwindet der Eintrag von selbst.
+          Datum. Sobald der echte Umsatz mit gleichem Betrag auf dem Konto erscheint, verschwindet der Eintrag von selbst. Neue Einträge legst du im Reiter **Erfassen** an.
         text_only: true
         type: markdown
-      - entities:
-        - entity: input_datetime.finanzen_buchung_datum
-          name: Datum
-        - entity: input_select.finanzen_buchung_art
-          name: Art
-        - entity: input_number.finanzen_buchung_betrag
-          name: Betrag
-        - entity: input_select.finanzen_buchung_konto
-          name: Konto
-        - entity: input_text.finanzen_buchung_text
-          name: Händler / Notiz
-        - entity: input_select.finanzen_geplant_wiederholung
-          name: Wiederholung
-        state_color: false
-        type: entities
       - icon: mdi:calendar-plus
-        label: Vormerken
+        label: Neuer Eintrag (Reiter Erfassen)
         tap_action:
-          action: perform-action
-          perform_action: pyscript.finanzen_geplant_neu
+          action: navigate
+          navigation_path: /finanzen-mobil/erfassen
         type: shortcut
       - entity: sensor.finanzen_geplant
         grid_options:

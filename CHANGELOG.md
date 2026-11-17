@@ -1,5 +1,14 @@
 # Änderungen
 
+## November 2026 (Eine Eingabemaske für alles)
+
+- **Reiter Erfassen ist der einzige Einstieg für neue Einträge.** Bisher gab es zwei Wege: „Erfassen“ legte eine echte Buchung an (zählt in E&A, aber nicht im bankverankerten Stand der Tagesvorschau), „Tage → Vormerken“ eine Vormerkung. Das führte zu abweichenden Ständen. Jetzt gibt es eine Maske (Konto, Art, Datum, Betrag, Händler/Notiz, Wiederholung, optional Kategorie) und den Knopf **Erfassen** (`pyscript.finanzen_erfassen`), der nach Kontotyp entscheidet: Girokonto, Gemeinschaftskonto und Extra-Konten mit Gegenkonto (`GEGENKONTO`) werden **vorgemerkt** (zählen sofort im Stand, verschwinden bei Bankumsatz, zählen nie in E&A), Bargeld und Karten ohne Bankanbindung werden **direkt gebucht**. Eine Wiederholung gibt es nur bei vorgemerkten Konten, sonst meldet der Dienst einen Fehler (steht im Home-Assistant-Log).
+- **Reiter Tage:** Die Vormerk-Maske entfällt; stattdessen ein Hinweis und ein Knopf „Neuer Eintrag (Reiter Erfassen)“ (Desktop und mobil). Löschen (✕) und Datum ändern (📅) bleiben in der Liste „Geplant & vorgemerkt“.
+- **Konto-Dialog:** Die Aktion „Serie / Buchung vormerken“ entfällt (sie führte in die entfallene Maske); „Umsatz erfassen“ heißt jetzt „Umsatz erfassen / vormerken“.
+- **Technik:** neue Funktion `vormerkbar(con, konto)` in `finanzen/finanzen_geplant.py` (Test `test_vormerkbar_nach_kontotyp`); `finanzen_geplant_neu` hat den Parameter `kategorie` (leer = automatisch); neuer Dienst `finanzen_erfassen` in `pyscript/finanzen_geplant.py`; `tools/dashboard_bauen.py` und `dashboard/finanzen-mobil.yaml` angepasst.
+
+**Beim Update beachten:** `finanzen_geplant.py` nach `/config/finanzen/` **und** `/config/pyscript/` (zwei verschiedene Dateien gleichen Namens), `finanzen-konto-card.js` nach `/config/www/` (`?v=` in der Ressource erhöhen), `pyscript.reload` mit `global_ctx: "*"`, beide Dashboards neu einfügen (`dashboard/finanzen-dashboard.yaml`, `dashboard/finanzen-mobil.yaml`), hart neu laden. Vorher Datenbank sichern. Wer eigene Karten auf `pyscript.finanzen_formular_buchen` oder `pyscript.finanzen_geplant_neu` verdrahtet hat, stellt sie auf `pyscript.finanzen_erfassen` um.
+
 ## November 2026 (Statistik)
 
 - **Neuer Reiter Statistik:** Echte Umsätze nach Gegenpartei auswerten. Gegenparteien per Suche wählen (neue Wahl ersetzt die bisherige, mit dem Schalter „kombinieren“ lässt sich ergänzen) oder per Stichwort suchen (auf Wunsch auch im Verwendungszweck). Konten sind wählbar, Standard ist das Girokonto. Ergebnis: Summe und Durchschnitt pro Woche, Monat, Quartal und Jahr für einen frei wählbaren Zeitraum, dazu „laufendes Jahr“ und „12 Monate rollierend“. Einzelne Gegenparteien lassen sich aus der Auswahl aussortieren. Auswahlen können unter einem Namen gespeichert, umbenannt und gelöscht werden und rechnen beim Laden mit den neuesten Umsätzen. Umbuchungen und Vormerkungen zählen nie mit, Rückzahlungen mindern die Ausgaben.

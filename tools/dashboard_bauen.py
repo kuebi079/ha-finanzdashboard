@@ -40,7 +40,9 @@ def entities(*pairs, title=None):
     return d
 
 
-def knopf(icon, label, dienst, frage=None, data=None, **kw):
+def knopf(icon, label, dienst, frage=None, data=None, tap_action=None, **kw):
+    if tap_action is not None:
+        return {"type": "shortcut", "icon": icon, "label": label, "tap_action": tap_action, **kw}
     a = {"action": "perform-action", "perform_action": dienst}
     if frage:
         a["confirmation"] = {"text": frage}
@@ -200,11 +202,8 @@ def tage():
         gitter(klapp("tage_geplant",
                      heading("Geplant & vorgemerkt", "mdi:calendar-plus"),
                      text("Vorgemerkte Umsätze (Datum heute oder früher) mindern den Stand sofort, geplante Überweisungen und Einnahmen wirken ab ihrem Datum. "
-                          "Sobald der echte Umsatz mit gleichem Betrag auf dem Konto erscheint, verschwindet der Eintrag von selbst. In E&A zählt weiter nur der echte Umsatz."),
-                     entities(("input_datetime.finanzen_buchung_datum", "Datum"), ("input_select.finanzen_buchung_art", "Art"),
-                              ("input_number.finanzen_buchung_betrag", "Betrag"), ("input_select.finanzen_buchung_konto", "Konto"),
-                              ("input_text.finanzen_buchung_text", "Händler / Notiz"), ("input_select.finanzen_geplant_wiederholung", "Wiederholung")),
-                     knopf("mdi:calendar-plus", "Vormerken", "pyscript.finanzen_geplant_neu"),
+                          "Sobald der echte Umsatz mit gleichem Betrag auf dem Konto erscheint, verschwindet der Eintrag von selbst. In E&A zählt weiter nur der echte Umsatz. Neue Einträge legst du im Reiter **Erfassen** an."),
+                     knopf("mdi:calendar-plus", "Neuer Eintrag (Reiter Erfassen)", None, tap_action=navigieren("erfassen")),
                      tabelle("sensor.finanzen_geplant", "pyscript.finanzen_geplant_loeschen")), spanne=2),
         gitter(klapp("tage_serien",
                      heading("Erkannte Serien", "mdi:repeat"),
@@ -224,10 +223,14 @@ def erfassen():
                           {"data": "buchungen.id", "name": "ID", "align": "right"}]}
     return {"title": "Erfassen", "path": "erfassen", "icon": "mdi:pencil-plus", "type": "sections", "max_columns": 3, "sections": [
         gitter(heading("Umsatz erfassen", "mdi:cash-plus"),
-               entities(("input_datetime.finanzen_buchung_datum", "Datum"), ("input_select.finanzen_buchung_art", "Art"),
-                        ("input_number.finanzen_buchung_betrag", "Betrag"), ("input_select.finanzen_buchung_konto", "Konto"),
-                        ("input_select.finanzen_buchung_kategorie", "Kategorie"), ("input_text.finanzen_buchung_text", "Händler / Notiz")),
-               knopf("mdi:check-circle", "Buchen", "pyscript.finanzen_formular_buchen")),
+               text("Eine Maske für alles. **Girokonto und Gemeinschaftskonto** (sowie Extra-Konten mit Gegenkonto): Der Eintrag wird vorgemerkt, "
+                    "zählt sofort im Stand der Tagesvorschau und verschwindet von selbst, sobald der Bankumsatz da ist. **Bargeld und Karten** ohne "
+                    "Bankanbindung: Der Eintrag wird direkt gebucht. Eine Wiederholung gibt es nur bei vorgemerkten Konten. Kategorie leer lassen = automatisch."),
+               entities(("input_select.finanzen_buchung_konto", "Konto"), ("input_select.finanzen_buchung_art", "Art"),
+                        ("input_datetime.finanzen_buchung_datum", "Datum"), ("input_number.finanzen_buchung_betrag", "Betrag"),
+                        ("input_text.finanzen_buchung_text", "Händler / Notiz"), ("input_select.finanzen_geplant_wiederholung", "Wiederholung"),
+                        ("input_select.finanzen_buchung_kategorie", "Kategorie (leer = automatisch)")),
+               knopf("mdi:check-circle", "Erfassen", "pyscript.finanzen_erfassen")),
         gitter(heading("Planwert korrigieren", "mdi:table-edit"),
                entities(("input_number.finanzen_plan_jahr", "Jahr"), ("input_number.finanzen_plan_monat", "Monat"),
                         ("input_select.finanzen_plan_kategorie", "Position"), ("input_number.finanzen_plan_betrag", "Neuer Monatsbetrag"),

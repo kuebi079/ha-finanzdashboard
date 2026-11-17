@@ -156,6 +156,27 @@ def test_abgang_extra_konto_wird_gegen_zugang_auf_gegenkonto_abgeglichen():
     assert m.abgleichen(con, dt.date(2026, 11, 3))["entfernt"] == ["Umbuchung"]
 
 
+def test_vormerkbar_nach_kontotyp():
+    """Erfassen: Giro, Gemeinschaftskonto und Extra-Konten mit Gegenkonto werden vorgemerkt, Bargeld und Karten direkt gebucht."""
+    m = lade()
+    m.GEGENKONTO = {}
+    con = db()
+    con.execute("CREATE TABLE konten (id TEXT PRIMARY KEY, name TEXT, typ TEXT)")
+    con.executemany("INSERT INTO konten VALUES (?,?,?)", [("giro", "Girokonto", "giro"), ("gemeinschaft", "Gemeinschaftskonto", "gemeinschaft"),
+                    ("bargeld", "Bargeld", "bargeld"), ("karte", "Karte", "karte"), ("ruecklage", "Rücklage", "tagesgeld")])
+    assert m.vormerkbar(con, "giro") and m.vormerkbar(con, "Gemeinschaftskonto")
+    assert not m.vormerkbar(con, "bargeld") and not m.vormerkbar(con, "karte")
+    assert not m.vormerkbar(con, "ruecklage")          # Extra-Konto ohne Gegenkonto
+    m.GEGENKONTO = {"ruecklage": "giro"}
+    assert m.vormerkbar(con, "ruecklage")              # mit Gegenkonto
+    try:
+        m.vormerkbar(con, "gibtesnicht")
+    except m.GeplantFehler:
+        pass
+    else:
+        raise AssertionError("unbekanntes Konto muss abgelehnt werden")
+
+
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"):

@@ -53,9 +53,9 @@ Alle Bilder zeigen die Demo-Datenbank aus diesem Repo (erfundene Namen und Betr�
 
 | Reiter | Inhalt |
 |:--|:--|
-| **Übersicht** | Kontostände als Kacheln (Tipp öffnet einen Aktionsdialog je Konto: Tagesvorschau, Prüfen, „Alle Buchungen“ als Geplant/Ist, Vormerken, Kontostand/Kassensturz), Liquidität, Monatsblick (Plan/Ist), Aufteilung nach Gruppen, 36-Monats-Prognose, Notizen fürs nächste Budget, Datensicherung |
+| **Übersicht** | Kontostände als Kacheln (Tipp öffnet einen Aktionsdialog je Konto: Tagesvorschau, Prüfen, „Alle Buchungen“ als Geplant/Ist, Umsatz erfassen/vormerken, Kontostand/Kassensturz), Liquidität, Monatsblick (Plan/Ist), Aufteilung nach Gruppen, 36-Monats-Prognose, Notizen fürs nächste Budget, Datensicherung |
 | **Tage** | Kontostand Tag für Tag (30 Tage zurück, 120 voraus), erkannte wiederkehrende Zahlungen, geplante/vorgemerkte Umsätze (Datum nachträglich änderbar, 📅) |
-| **Erfassen** | Umsatz buchen, Planwert korrigieren, Kontostand setzen, Kassensturz (Bargeld), Kategorien anlegen/ändern |
+| **Erfassen** | eine Maske für alles (Girokonto/Gemeinschaftskonto: Vormerkung, Bargeld/Karten: direkte Buchung, auf Wunsch wiederkehrend), Planwert korrigieren, Kontostand setzen, Kassensturz (Bargeld), Kategorien anlegen/ändern |
 | **Wochen** | Wochenbudget der variablen Ausgaben gegen das Ist |
 | **Prüfen** | Umsätze ohne Kategorie (Auswahl direkt in der Zeile), „Gleiche Gegenpartei mit zuordnen“, lernende Regeln |
 | **Umsätze** | durchsuchbare Umsatzliste mit Bank- und manuellen Umsätzen (150 Tage zurück) **und** allem Geplanten bis Ende des Planungshorizonts (wiederkehrende Einträge bei jedem Termin, erkannte Serien, Gegenbuchungen); Sortierung nach Datum, Kategorie nachträglich ändern; Überweisungen zwischen eigenen Konten werden als „→ Konto“ erkannt |

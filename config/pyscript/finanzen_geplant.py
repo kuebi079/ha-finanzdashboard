@@ -67,7 +67,7 @@ def finanzen_geplant_sensor(**kwargs):
 
 
 @service
-def finanzen_geplant_neu(datum=None, konto=None, betrag=None, text=None, art=None, wiederholung=None):
+def finanzen_geplant_neu(datum=None, konto=None, betrag=None, text=None, art=None, wiederholung=None, kategorie=None):
     """yaml
 name: Geplanten Umsatz vormerken
 description: Trägt einen geplanten oder vorgemerkten Umsatz für die Tagesvorschau ein (ohne Angaben aus der Eingabemaske).
@@ -78,6 +78,7 @@ fields:
   text: {description: "Händler / Notiz", selector: {text: {}}}
   art: {description: "ausgabe oder einnahme", selector: {text: {}}}
   wiederholung: {description: "einmalig, monatlich, alle 3 Monate, halbjährlich oder jährlich", selector: {text: {}}}
+  kategorie: {description: "Kategorie (leer = automatisch zuordnen)", selector: {text: {}}}
 """
     datum = datum or _wert(F_DATUM)
     konto = konto or _wert(F_KONTO)
@@ -86,8 +87,11 @@ fields:
     if art is None:
         art = "einnahme" if state.get(F_ART) == "Einnahme" else "ausgabe"
     wiederholung = wiederholung or _wert(F_WIEDERHOLUNG) or "einmalig"
-    neu = _g("anlegen", datum, konto, betrag, text, art, None, wiederholung)
-    _k("kategorisieren", neu["id"])
+    kategorie = kategorie or _wert(F_KATEGORIE)
+    kategorie = None if kategorie == "(keine)" else kategorie
+    neu = _g("anlegen", datum, konto, betrag, text, art, kategorie, wiederholung)
+    if not kategorie:
+        _k("kategorisieren", neu["id"])
     try:
         input_select.select_option(entity_id=F_WIEDERHOLUNG, option="einmalig")
     except Exception:
@@ -96,6 +100,27 @@ fields:
     input_text.set_value(entity_id=F_TEXT, value="")
     service.call("pyscript", "finanzen_tage_aktualisieren")
     _sensor()
+
+
+@service
+def finanzen_erfassen():
+    """yaml
+name: Umsatz erfassen
+description: Eine Eingabemaske für alles. Girokonto, Gemeinschaftskonto und Extra-Konten mit Gegenkonto werden vorgemerkt (zählen sofort im Stand und verschwinden, sobald der Bankumsatz da ist); Bargeld und Karten ohne Bankanbindung werden direkt gebucht.
+"""
+    konto = _wert(F_KONTO)
+    if not konto:
+        raise HomeAssistantError("Erfassen: Bitte ein Konto wählen")
+    if _g("vormerkbar", konto):
+        service.call("pyscript", "finanzen_geplant_neu")
+    else:
+        if (_wert(F_WIEDERHOLUNG) or "einmalig") != "einmalig":
+            raise HomeAssistantError("Erfassen: Eine Wiederholung gibt es nur bei vorgemerkten Konten (Girokonto, Gemeinschaftskonto, Extra-Konten)")
+        service.call("pyscript", "finanzen_formular_buchen")
+    try:
+        input_select.select_option(entity_id=F_KATEGORIE, option="(keine)")
+    except Exception:
+        pass
 
 
 @service

@@ -105,6 +105,14 @@ def anlegen(con, datum, konto, betrag, text, art="ausgabe", kategorie=None, wied
     return {"id": cur.lastrowid, "betrag": b}
 
 
+def vormerkbar(con, konto):
+    """True, wenn Einträge für dieses Konto in die Tagesvorschau gehören (Girokonto, Gemeinschaftskonto, Extra-Konten
+    mit Gegenkonto); False für Bargeld und Karten ohne Bankanbindung, die direkt als Buchung geführt werden."""
+    kid = _konto(con, konto)
+    typ = con.execute("SELECT typ FROM konten WHERE id=?", (kid,)).fetchone()["typ"]
+    return typ in ("giro", "gemeinschaft") or kid in GEGENKONTO
+
+
 def loeschen(con, id):
     _tabelle(con)
     con.execute("DELETE FROM geplant WHERE id=?", (int(id),))
@@ -276,7 +284,7 @@ def uebersicht(con, heute=None):
                     "Ein Abgang auf einem Extra-Konto erscheint (wenn GEGENKONTO gepflegt ist) automatisch als Zugang auf dem Gegenkonto; "
                     "erledigt ist er, wenn dieser Zugang gebucht ist. "
                     f"Summe der angezeigten Einträge: {summe_text}") if zeilen
-        else "Noch nichts eingetragen. Unten Datum, Art, Betrag, Konto und Text wählen und „Vormerken“ tippen.",
+        else "Noch nichts eingetragen. Im Reiter Erfassen Konto, Art, Datum, Betrag und Text wählen und „Erfassen“ tippen.",
         "spalten": [{"k": "datum", "t": "Datum", "w": "name", "fmt": "text",
                      "aktion": {"label": "✕", "dienst": "pyscript.finanzen_geplant_loeschen"}},
                     {"k": "betrag", "t": "Betrag", "fmt": "eur", "w": "16%", "color": "diff"},
