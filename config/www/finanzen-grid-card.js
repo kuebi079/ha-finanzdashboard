@@ -102,7 +102,9 @@ class FinanzenGridCard extends HTMLElement {
       .wrap { overflow:auto; max-height:80vh }
       .wrap.fix { overflow-x:hidden }
       table { border-collapse:separate; border-spacing:0; width:100%; font-size:.9em }
-      table.fix { table-layout:fixed; font-size:.82em }
+      table.fix { table-layout:fixed; font-size:.9em }
+      @container (min-width:1000px) { table.fix { font-size:.96em } }
+      @container (min-width:561px) { table.fix input { width:7em } }
       @container (max-width:900px) { table.fix { font-size:.7em } table.fix td, table.fix th { padding-left:1px !important; padding-right:1px !important } }
       @container (max-width:700px) { table.fix { font-size:.6em } table.fix th:first-child, table.fix td:first-child { width:12% } }
       @container (max-width:560px) {
@@ -110,13 +112,13 @@ class FinanzenGridCard extends HTMLElement {
         .wrap { max-height:75vh; -webkit-overflow-scrolling:touch }
         .wrap.fix { overflow-x:auto }
         table, table.fix { table-layout:auto; font-size:.9em; width:max-content; min-width:100% }
-        th, td { white-space:nowrap; padding:6px 8px }
+        th, td { white-space:nowrap; padding:6px 5px }
         td, th { max-width:none !important }
-        table.fix th, table.fix td { padding:6px 8px !important; white-space:nowrap }
-        table.fix th:first-child, table.fix td:first-child { width:8.5em; min-width:8.5em; max-width:8.5em; white-space:normal;
+        table.fix th, table.fix td { padding:5px 5px !important; white-space:nowrap }
+        table.fix th:first-child, table.fix td:first-child { width:8em; min-width:8em; max-width:8em; white-space:normal;
           box-shadow:2px 0 3px -2px var(--divider-color) }
         table.fix td.txt { text-overflow:clip; white-space:normal; min-width:9em }
-        table.fix input { width:5.2em; min-width:0; height:2.3em; font-size:16px; border:1px solid var(--divider-color); border-radius:6px; padding:0 6px; letter-spacing:0; background:var(--secondary-background-color) }
+        table.fix input { width:4.6em; min-width:0; height:2.2em; min-height:2.4em; font-size:inherit; border:1px solid var(--divider-color); border-radius:6px; padding:0 4px; letter-spacing:0; background:var(--secondary-background-color) }
         input, select { font-size:16px; min-height:2.3em }
         button.nav { padding:8px 16px }
         .tabs { flex-wrap:nowrap; overflow-x:auto; padding-bottom:4px; -webkit-overflow-scrolling:touch }

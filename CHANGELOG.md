@@ -1,5 +1,11 @@
 # Änderungen
 
+## November 2026 (Tabellenschrift adaptiv)
+
+- **Tabellenkarte (`finanzen-grid-card.js`):** Die Eingabefelder hatten im Handy-Layout fest 16 px, Beschriftungen, Summen und Posten dagegen rund 11 px; die Beträge in den Feldern wirkten deutlich zu groß. Jetzt erben die Felder die Tabellenschrift. Die Schrift passt sich der Breite der Karte an: bis 1000 px 10,8 px, ab 1000 px 11,5 px. Im Handy-Layout sind Zellabstand (8 → 5 px), Feldbreite (5,2 → 4,6 em) und Namensspalte (8,5 → 8 em) enger, sodass mehr Monate ins Bild passen. Auf dem Desktop haben die Felder jetzt eine feste Breite (7 em); vorher bestimmte die Standardbreite der Felder die Spalten, die Tabelle wurde breiter als die Karte und scrollte seitlich.
+
+**Beim Update beachten:** `finanzen-grid-card.js` nach `/config/www/` kopieren, `?v=` in der Ressource erhöhen, hart neu laden.
+
 ## November 2026 (Eine Eingabemaske für alles)
 
 - **Reiter Erfassen ist der einzige Einstieg für neue Einträge.** Bisher gab es zwei Wege: „Erfassen“ legte eine echte Buchung an (zählt in E&A, aber nicht im bankverankerten Stand der Tagesvorschau), „Tage → Vormerken“ eine Vormerkung. Das führte zu abweichenden Ständen. Jetzt gibt es eine Maske (Konto, Art, Datum, Betrag, Händler/Notiz, Wiederholung, optional Kategorie) und den Knopf **Erfassen** (`pyscript.finanzen_erfassen`), der nach Kontotyp entscheidet: Girokonto, Gemeinschaftskonto und Extra-Konten mit Gegenkonto (`GEGENKONTO`) werden **vorgemerkt** (zählen sofort im Stand, verschwinden bei Bankumsatz, zählen nie in E&A), Bargeld und Karten ohne Bankanbindung werden **direkt gebucht**. Eine Wiederholung gibt es nur bei vorgemerkten Konten, sonst meldet der Dienst einen Fehler (steht im Home-Assistant-Log).
