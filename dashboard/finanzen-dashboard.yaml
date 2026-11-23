@@ -481,7 +481,8 @@ views:
         name: Datum
       - entity: input_number.finanzen_buchung_betrag
         name: Betrag
-      - entity: input_text.finanzen_buchung_text
+      - type: custom:finanzen-haendler-card
+        entity: input_text.finanzen_buchung_text
         name: Händler / Notiz
       - entity: input_select.finanzen_geplant_wiederholung
         name: Wiederholung

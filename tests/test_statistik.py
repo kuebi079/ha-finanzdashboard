@@ -568,3 +568,41 @@ def test_umsaetze_bestellnummer_auch_aus_langem_zweck(con):
     # Die Anzeige kürzt auf 160 Zeichen, die Nummer wird aber aus dem vollständigen Text gesucht
     buche(con, "2026-11-03", -20.0, "Bäcker A", zweck="Amazon " + "x" * 200 + " 028-4654924-1234567")
     assert umsaetze(con, None, "2026-11-01", "2026-11-30")["zeilen"][0]["bestellnr"] == "028-4654924-1234567"
+
+
+# --------------------------------------------------------------------------- Bekannte Händler (Erfassen-Maske)
+def test_haendler_haeufigste_zuerst_nur_ausgaben_der_letzten_12_monate(con):
+    for tag in ("02", "03", "04"):
+        buche(con, f"2026-11-{tag}", -5.0, "Bäcker A")
+    buche(con, "2026-11-05", -9.0, "Metzger B")
+    buche(con, "2026-11-06", 50.0, "Erstattung C")              # Erstattung zählt nicht
+    buche(con, "2025-10-01", -4.0, "Alter Händler")             # älter als 12 Monate
+    buche(con, "2026-11-07", -3.0, "Vormerkung D", vorgemerkt=1)  # Vormerkung zählt nicht
+    buche(con, "2026-11-08", -100.0, "Eigenes Konto", kat="umb")  # Umbuchung zählt nicht
+    h = fs.haendler(con, heute=D(2026, 11, 23))
+    assert [(x["name"], x["anzahl"]) for x in h] == [("Bäcker A", 3), ("Metzger B", 1)]
+    assert h[0]["zuletzt"] == "2026-11-04"
+
+
+def test_haendler_schreibweisen_zaehlen_zusammen_haeufigste_wird_angezeigt(con):
+    buche(con, "2026-11-02", -5.0, "BÄCKER EIFLER")
+    buche(con, "2026-11-03", -5.0, "Bäcker  Eifler")
+    buche(con, "2026-11-04", -5.0, "Bäcker  Eifler")
+    h = fs.haendler(con, heute=D(2026, 11, 23))
+    assert h == [{"name": "Bäcker Eifler", "anzahl": 3, "zuletzt": "2026-11-04"}]
+
+
+def test_haendler_ausschluss_filtert_eigene_ueberweisungen(con, monkeypatch):
+    buche(con, "2026-11-02", -5.0, "Bäcker A")
+    buche(con, "2026-11-03", -2.0, "Kleingeld Plus - Sparen")
+    buche(con, "2026-11-04", -100.0, "S. Muster od. M. Mustermann")
+    assert len(fs.haendler(con, heute=D(2026, 11, 23))) == 3            # Standard: nichts ausgeschlossen
+    monkeypatch.setattr(fs, "HAENDLER_AUSSCHLUSS", ("kleingeld plus", "mustermann"))
+    assert [x["name"] for x in fs.haendler(con, heute=D(2026, 11, 23))] == ["Bäcker A"]
+
+
+def test_haendler_limit_und_freigabe(con):
+    for i in range(5):
+        buche(con, "2026-11-02", -1.0, f"Laden {i}")
+    assert len(fs.haendler(con, limit=3, heute=D(2026, 11, 23))) == 3
+    assert "haendler" in fs.ERLAUBT

@@ -1,7 +1,7 @@
 """Erzeugt dashboard/finanzen-dashboard.yaml (Lovelace-Dashboard im Sections-Layout) aus Bausteinen.
 
 Aufruf:  python3 tools/dashboard_bauen.py
-Voraussetzungen im HA: HACS-Karten apexcharts-card und flex-table-card sowie www/finanzen-grid-card.js, www/finanzen-grid-card-q.js, www/finanzen-konto-card.js und www/finanzen-klapp-card.js und www/finanzen-statistik-card.js (siehe README).
+Voraussetzungen im HA: HACS-Karten apexcharts-card und flex-table-card sowie www/finanzen-grid-card.js, www/finanzen-grid-card-q.js, www/finanzen-konto-card.js und www/finanzen-klapp-card.js und www/finanzen-statistik-card.js und www/finanzen-haendler-card.js (siehe README).
 Konten-IDs (giro, gemeinschaft, tagesgeld) und Namen oben anpassen, falls du andere Konten verwendest.
 """
 import json
@@ -34,7 +34,7 @@ def text(content):
 
 def entities(*pairs, title=None):
     d = {"type": "entities", "state_color": False,
-         "entities": [{"entity": e, "name": n} for e, n in pairs]}
+         "entities": [e if isinstance(e, dict) else {"entity": e, "name": n} for e, n in pairs]}
     if title:
         d["title"] = title
     return d
@@ -228,7 +228,8 @@ def erfassen():
                     "Bankanbindung: Der Eintrag wird direkt gebucht. Eine Wiederholung gibt es nur bei vorgemerkten Konten. Kategorie leer lassen = automatisch."),
                entities(("input_select.finanzen_buchung_konto", "Konto"), ("input_select.finanzen_buchung_art", "Art"),
                         ("input_datetime.finanzen_buchung_datum", "Datum"), ("input_number.finanzen_buchung_betrag", "Betrag"),
-                        ("input_text.finanzen_buchung_text", "Händler / Notiz"), ("input_select.finanzen_geplant_wiederholung", "Wiederholung"),
+                        ({"type": "custom:finanzen-haendler-card", "entity": "input_text.finanzen_buchung_text", "name": "Händler / Notiz"}, None),
+                        ("input_select.finanzen_geplant_wiederholung", "Wiederholung"),
                         ("input_select.finanzen_buchung_kategorie", "Kategorie (leer = automatisch)")),
                knopf("mdi:check-circle", "Erfassen", "pyscript.finanzen_erfassen")),
         gitter(heading("Planwert korrigieren", "mdi:table-edit"),

@@ -330,7 +330,44 @@ def stat_loeschen(con, name):
     return n > 0
 
 
-ERLAUBT = ("konten_liste", "gegenparteien", "trefferliste", "berechne", "umsaetze", "stat_speichern", "stat_liste", "stat_laden",
+# Gegenparteien, die keine Händler sind (eigene Überweisungen, Sparbuchungen): Teilstrings der normalisierten Gegenpartei.
+# Beispiel: HAENDLER_AUSSCHLUSS = ("kleingeld plus", "mustermann")
+HAENDLER_AUSSCHLUSS = ()
+
+
+def haendler(con, monate=12, limit=300, konten=None, heute=None):
+    """Bekannte Händler für die Erfassen-Maske: Gegenparteien echter Ausgaben der letzten `monate` Monate
+    (Standardkonto Girokonto, ohne Umbuchungen und Vormerkungen), häufigste zuerst.
+
+    Schreibweisen, die sich nur in Groß-/Kleinschreibung, Umlauten oder Leerraum unterscheiden, zählen als ein Händler;
+    angezeigt wird die häufigste Schreibweise (bei Gleichstand die alphabetisch erste). Erstattungen (Betrag >= 0) zählen nicht;
+    Gegenparteien aus HAENDLER_AUSSCHLUSS (eigene Überweisungen, Sparbuchungen) auch nicht."""
+    heute = heute or dt.date.today()
+    monate = max(1, min(36, int(monate or 12)))
+    j, m = heute.year, heute.month - monate
+    while m < 1:
+        m += 12
+        j -= 1
+    ab = dt.date(j, m, min(heute.day, calendar.monthrange(j, m)[1])).isoformat()
+    gruppen = {}
+    for r in _basis(con, konten):
+        if r["betrag"] >= 0 or r["datum"][:10] < ab:
+            continue
+        schluessel = normalisiere(r["gegenpartei"])
+        if any(x in schluessel for x in HAENDLER_AUSSCHLUSS):
+            continue
+        g = gruppen.setdefault(schluessel, {"schreibweisen": {}, "anzahl": 0, "zuletzt": ""})
+        name = " ".join(r["gegenpartei"].split())
+        g["schreibweisen"][name] = g["schreibweisen"].get(name, 0) + 1
+        g["anzahl"] += 1
+        g["zuletzt"] = max(g["zuletzt"], r["datum"][:10])
+    liste = [{"name": sorted(g["schreibweisen"].items(), key=lambda kv: (-kv[1], kv[0]))[0][0],
+              "anzahl": g["anzahl"], "zuletzt": g["zuletzt"]} for g in gruppen.values()]
+    liste.sort(key=lambda h: (-h["anzahl"], normalisiere(h["name"]), h["name"]))
+    return liste[:max(1, min(1000, int(limit or 300)))]
+
+
+ERLAUBT = ("konten_liste", "gegenparteien", "haendler", "trefferliste", "berechne", "umsaetze", "stat_speichern", "stat_liste", "stat_laden",
            "stat_umbenennen", "stat_loeschen")
 
 
