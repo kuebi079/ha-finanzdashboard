@@ -3,7 +3,7 @@
 Ablage:  /config/pyscript/finanzen_statistik.py   ·   Logik: /config/finanzen/finanzen_statistik.py
 
 Dienste (alle supports_response="only", Antwort {"ok": true, ...} oder {"ok": false, "fehler": "Klartext"}):
-finanzen_stat_konten, finanzen_stat_gegenparteien, finanzen_stat_trefferliste, finanzen_stat_berechnen, finanzen_stat_speichern,
+finanzen_stat_konten, finanzen_stat_gegenparteien, finanzen_stat_haendler, finanzen_stat_trefferliste, finanzen_stat_berechnen, finanzen_stat_speichern,
 finanzen_stat_liste, finanzen_stat_laden, finanzen_stat_umbenennen, finanzen_stat_loeschen.
 Es gibt keine Sensoren und keine Attribute: nichts landet im Zustandsspeicher oder im Recorder.
 
@@ -70,6 +70,19 @@ fields:
   konten: {description: "Konto-IDs; leer = Standardkonto", selector: {object: {}}}
 """
     return _ok({"gegenparteien": _s("gegenparteien", str(suche or ""), int(limit or 50), list(konten or []))})
+
+
+@service(supports_response="only")
+def finanzen_stat_haendler(monate=12, limit=300, konten=None):
+    """yaml
+name: Statistik - Bekannte Händler
+description: Gegenparteien echter Ausgaben der letzten Monate (Standard 12, Girokonto), häufigste zuerst; für die Vorschlagsliste im Feld Händler / Notiz der Erfassen-Maske.
+fields:
+  monate: {description: "Zeitraum in Monaten (1-36)", selector: {number: {min: 1, max: 36, mode: box}}}
+  limit: {description: "Höchstzahl Einträge", selector: {number: {min: 1, max: 1000, mode: box}}}
+  konten: {description: "Konto-IDs; leer = Standardkonto", selector: {object: {}}}
+"""
+    return _ok({"haendler": _s("haendler", int(monate or 12), int(limit or 300), list(konten or []))})
 
 
 @service(supports_response="only")
