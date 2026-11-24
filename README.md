@@ -60,7 +60,7 @@ Alle Bilder zeigen die Demo-Datenbank aus diesem Repo (erfundene Namen und Betr�
 | **Prüfen** | Umsätze ohne Kategorie (Auswahl direkt in der Zeile), „Gleiche Gegenpartei mit zuordnen“, lernende Regeln |
 | **Umsätze** | durchsuchbare Umsatzliste mit Bank- und manuellen Umsätzen (150 Tage zurück) **und** allem Geplanten bis Ende des Planungshorizonts (wiederkehrende Einträge bei jedem Termin, erkannte Serien, Gegenbuchungen); Sortierung nach Datum, Kategorie nachträglich ändern; Überweisungen zwischen eigenen Konten werden als „→ Konto“ erkannt |
 | **Statistik** | Auswertung echter Umsätze nach Gegenpartei: Auswahl per Suche (Mehrfachauswahl, mit Schalter „kombinieren“) und Stichwort, Konten wählbar (Standard: Girokonto), Zeitraum Von–Bis, Summe und Durchschnitt pro Woche, Monat, Quartal und Jahr; dazu laufendes Jahr und 12 Monate rollierend. Die Einzelumsätze der Auswahl stehen darunter (Desktop ausgeklappt, Handy eingeklappt), mit Notiz und – bei Amazon – Link zur Bestellung. Auswahlen lassen sich unter einem Namen speichern und rechnen beim Laden mit den neuesten Umsätzen. Umbuchungen zählen nie mit, Rückzahlungen mindern die Ausgaben |
-| **E&A** | Einnahmen-/Ausgaben-Plan je Jahr (Tabelle Monat × Kategorie) |
+| **E&A** | Einnahmen-/Ausgaben-Plan je Jahr (Tabelle Monat × Kategorie); Planwerte antippen und ändern, Zeilen entfernen und hinzufügen (`finanzen-ea-card.js`) |
 | **Tabellen** | Rückstellungs- und Sammeltabellen, aus denen der Plan entsteht; Positionen per Dropdown hinzufügen/entfernen (jahresgenau: „ab Jahr X“, frühere Jahre behalten sie samt Werten) |
 | **Simulator** | Planspiel auf den Fach-Tabellen: Tabelle → Position → Aktion (Betrag ändern/erhöhen, Position hinzufügen/entfernen, Ø setzen) → Monat → Gilt (nur dieser Monat / bis Jahresende / dauerhaft) → Betrag. Ergebnis: frei verfügbar je Monat (auch pro Woche und zum Vormonat), Gesamtausgaben (umgekehrter Blick), betroffene Tabellen, Liste der Änderungen; einzeln oder komplett rückgängig. Verändert keine echten Daten. Darunter die **Kontostand-Simulation**: simulierte Umsätze und Umbuchungen (einmalig oder wiederkehrend) in ein- und ausschaltbaren Szenarien, Stand je Konto ohne und mit Simulation, tiefster Stand mit Datum |
 | **Kredit** | Restschuld, Zinsen/Tilgung je Monat, Laufzeitende, Sondertilgung, „Was wäre, wenn ich X mehr tilge?“ |
@@ -90,7 +90,7 @@ config/
   custom_templates/ Jinja-Makros (Euro-Format, E&A-Tabelle)
   www/             eigene Dashboard-Karte finanzen-grid-card.js (editierbare Tabellen mit Reitern) plus kleine Erweiterungen
                    (finanzen-umsatz-sort.js, finanzen-geplant-datum.js, finanzen-fach-sync.js, finanzen-konto-card.js, finanzen-ea-sticky.js, finanzen-notiz.js), finanzen-grid-card-q.js (Karte mit Daten per Dienst),
-                   finanzen-mobil-nav.js (Navigation im mobilen Dashboard), finanzen-statistik-card.js (Statistik)
+                   finanzen-mobil-nav.js (Navigation im mobilen Dashboard), finanzen-statistik-card.js (Statistik), finanzen-ea-card.js (E&A bearbeiten)
 dashboard/         Desktop-Dashboard als YAML (erzeugt von tools/dashboard_bauen.py) und mobiles Dashboard (finanzen-mobil.yaml)
 tools/             Demo-/Leer-Datenbank erzeugen, Dashboard erzeugen
 docs/              Architektur, Datenmodell, Abhängigkeiten zwischen den Reitern
@@ -136,7 +136,7 @@ Der private Schlüssel gehört nach `/config/.finanzen_keys/` und **niemals** in
    - `config/custom_templates/*` → `/config/custom_templates/`
    - `config/www/*.js` → `/config/www/`
 2. `configuration.example.yaml` lesen: Packages aktivieren, Recorder-Ausschlüsse ergänzen, Pyscript einrichten,
-   die Ressourcen `/local/finanzen-grid-card.js?v=1`, `finanzen-grid-card-q.js`, `finanzen-umsatz-sort.js`, `finanzen-geplant-datum.js`, `finanzen-fach-sync.js`, `finanzen-konto-card.js`, `finanzen-ea-sticky.js`, `finanzen-notiz.js`, `finanzen-klapp-card.js` und `finanzen-statistik-card.js` (für das mobile Dashboard zusätzlich `finanzen-mobil-nav.js`)
+   die Ressourcen `/local/finanzen-grid-card.js?v=1`, `finanzen-grid-card-q.js`, `finanzen-umsatz-sort.js`, `finanzen-geplant-datum.js`, `finanzen-fach-sync.js`, `finanzen-konto-card.js`, `finanzen-ea-sticky.js`, `finanzen-notiz.js`, `finanzen-klapp-card.js`, `finanzen-statistik-card.js` und `finanzen-ea-card.js` (für das mobile Dashboard zusätzlich `finanzen-mobil-nav.js`)
    (alle als JavaScript-Modul) eintragen. Home Assistant neu starten. Nach Änderungen an einer JS-Datei die Versionsnummer erhöhen und hart neu laden (Strg+F5).
 3. **Konten und Kategorien festlegen:** `tools/demo_db.py` öffnen und die Listen `KONTEN` und `KATEGORIEN` an dein Budget anpassen,
    dann `python3 tools/demo_db.py finanzen.db --leer` ausführen. (Zum Ausprobieren ohne `--leer`: erzeugt erfundene Umsätze.)

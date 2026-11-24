@@ -292,9 +292,9 @@ def statistik(**kw):
 
 def ea():
     return {"title": "E&A", "path": "ea", "icon": "mdi:table-large", "type": "sections", "max_columns": 3, "sections": [
-        # Überschrift und Hinweis stecken im aufklappbaren Block der Tabelle (finanzen_tab.jinja)
-        gitter(md("{% from 'finanzen_tab.jinja' import ea_tabelle %}{{ ea_tabelle(" + str(j) + ") }}",
-                  grid_options={"columns": "full"}), spanne=3) for j in JAHRE]}
+        # Eigene Karte (www/finanzen-ea-card.js): Planwerte ändern, Zeilen entfernen und hinzufügen
+        gitter({"type": "custom:finanzen-ea-card", "jahr": j, "grid_options": {"columns": "full"}}, spanne=3)
+        for j in JAHRE]}
 
 
 def tabellen():

@@ -1,5 +1,13 @@
 # Änderungen
 
+## November 2026 (E&A bearbeiten)
+
+- **E&A-Tabelle direkt ändern:** Die Ansicht E&A nutzt jetzt die eigene Karte `custom:finanzen-ea-card` (Parameter `jahr`, mobil zusätzlich `tabellen_pfad` für den Link zur Tabellen-Ansicht) statt Markdown mit `ea_tabelle(Jahr)`. Wert antippen ändert den Planwert (ab diesem Monat bis Dezember oder nur dieser Monat; das Kästchen „Auch Folgejahr überschreiben“ ist standardmäßig aus), Namen einer freien Zeile antippen entfernt sie ab einem wählbaren Monat (Name zur Bestätigung abtippen), „+ Zeile“ legt eine neue Kategorie an. Gesperrt sind Zeilen mit Fach-Tabelle (Name verlinkt zur Tabelle) und vergangene Monate; bearbeitet werden nur Planwerte, nie Ist-Werte. Variable Zeilen erscheinen pro Woche, der Dialog ändert den Monatsbetrag.
+- **Entfernen löscht Plan-Zeilen** (auch in allen späteren Planjahren) statt 0,00 zu setzen; die Kategorie selbst bleibt als leerer Eintrag in der Datenbank.
+- **Technik:** neue Funktionen `ea_planwert_setzen` und `ea_zeile_loeschen` in `finanzen/finanzen_kern.py`, neue Dienste `pyscript.finanzen_ea_planwert` und `pyscript.finanzen_ea_loeschen` in `pyscript/finanzen.py`, neue Karte `www/finanzen-ea-card.js` (Ressource `/local/finanzen-ea-card.js?v=2`, JavaScript-Modul). Tests: `tests/test_ea_kern.py` (12). `tools/dashboard_bauen.py` und beide Dashboard-Dateien setzen die Karte ein. Die Jinja-Makros `ea_tabelle` bleiben als Rückfall erhalten.
+
+**Beim Update beachten:** `finanzen_kern.py` nach `/config/finanzen/`, `finanzen.py` nach `/config/pyscript/` (zwei verschiedene Dateien gleichen Namens), `finanzen-ea-card.js` nach `/config/www/` und als Ressource eintragen (`?v=` bei Änderung erhöhen), `pyscript.reload` mit `global_ctx: "*"`, beide Dashboards neu einfügen (`dashboard/finanzen-dashboard.yaml`, `dashboard/finanzen-mobil.yaml`) bzw. nur die E&A-Karten ersetzen, hart neu laden. Vorher Datenbank sichern.
+
 ## November 2026 (Tabellenschrift adaptiv)
 
 - **Tabellenkarte (`finanzen-grid-card.js`):** Die Eingabefelder hatten im Handy-Layout fest 16 px, Beschriftungen, Summen und Posten dagegen rund 11 px; die Beträge in den Feldern wirkten deutlich zu groß. Jetzt erben die Felder die Tabellenschrift. Die Schrift passt sich der Breite der Karte an: bis 1000 px 10,8 px, ab 1000 px 11,5 px. Im Handy-Layout sind Zellabstand (8 → 5 px), Feldbreite (5,2 → 4,6 em) und Namensspalte (8,5 → 8 em) enger, sodass mehr Monate ins Bild passen. Auf dem Desktop haben die Felder jetzt eine feste Breite (7 em); vorher bestimmte die Standardbreite der Felder die Spalten, die Tabelle wurde breiter als die Karte und scrollte seitlich.

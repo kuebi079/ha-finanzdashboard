@@ -899,14 +899,16 @@ views:
   path: ea
   sections:
   - cards:
-    - content: '{% from ''finanzen_tab.jinja'' import ea_tabelle %}{{ ea_tabelle(2026) }}'
-      grid_options:
+    - grid_options:
         columns: full
-      type: markdown
-    - content: '{% from ''finanzen_tab.jinja'' import ea_tabelle %}{{ ea_tabelle(2027) }}'
-      grid_options:
+      jahr: 2026
+      tabellen_pfad: /finanzen-mobil/tabellen
+      type: custom:finanzen-ea-card
+    - grid_options:
         columns: full
-      type: markdown
+      jahr: 2027
+      tabellen_pfad: /finanzen-mobil/tabellen
+      type: custom:finanzen-ea-card
     type: grid
   subview: true
   title: E&A

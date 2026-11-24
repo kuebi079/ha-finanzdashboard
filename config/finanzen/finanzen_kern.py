@@ -169,6 +169,67 @@ def planwert_setzen(con, jahr, monat, kategorie, betrag, bis_jahresende=False):
     return {"kategorie_id": kat, "jahr": jahr, "monate": geaendert, "betrag": betrag}
 
 
+# --------------------------------------------------------------------------- E&A-Karte: Ändern und Löschen
+def _fach_titel(con, kategorie_id):
+    """Titel der Fach-Tabelle, die diese Kategorie befüllt (sonst None)."""
+    try:
+        r = con.execute("SELECT titel FROM fach_tabellen WHERE kategorie_id=?", (kategorie_id,)).fetchone()
+    except sqlite3.OperationalError:    # Tabelle fach_tabellen gibt es noch nicht
+        return None
+    return r[0] if r else None
+
+
+def _ea_pruefen(con, jahr, monat, kategorie, heute):
+    """Gemeinsame Prüfung für Ändern und Löschen in E&A: Monat gültig, keine Tabellen-Zeile, nicht Vergangenheit."""
+    jahr, monat = int(jahr), int(monat)
+    if not 1 <= monat <= 12:
+        raise FinanzFehler("Monat muss zwischen 1 und 12 liegen")
+    kat = _kategorie_id_aus_name(con, kategorie)
+    if not kat:
+        raise FinanzFehler("Kategorie fehlt")
+    titel = _fach_titel(con, kat)
+    if titel:
+        raise FinanzFehler(f"Die Zeile kommt aus der Tabelle „{titel}“ und ist hier gesperrt")
+    heute = heute or dt.date.today()
+    if (jahr, monat) < (heute.year, heute.month):
+        raise FinanzFehler("Vergangene Monate sind gesperrt")
+    return jahr, monat, kat
+
+
+def ea_planwert_setzen(con, jahr, monat, kategorie, betrag, bis_jahresende=False, folgejahre=False, heute=None):
+    """Planwert aus der E&A-Karte ändern (nur freie Zeilen, nicht Vergangenheit).
+
+    folgejahre: zusätzlich alle 12 Monate jedes späteren Planjahres setzen (nur zusammen mit bis_jahresende).
+    Jahre ohne eigene Plan-Zeilen übernimmt plan_monat von selbst aus dem letzten Planjahr."""
+    if folgejahre and not bis_jahresende:
+        raise FinanzFehler("Folgejahre gehen nur zusammen mit „bis Jahresende“")
+    jahr, monat, kat = _ea_pruefen(con, jahr, monat, kategorie, heute)
+    erg = planwert_setzen(con, jahr, monat, kat, betrag, bis_jahresende)
+    weitere = []
+    if folgejahre:
+        for j in _plan_jahre(con):
+            if j > jahr:
+                planwert_setzen(con, j, 1, kat, betrag, True)
+                weitere.append(j)
+    return {"kategorie_id": kat, "jahr": jahr, "monate": erg["monate"], "folgejahre": weitere,
+            "betrag": erg["betrag"]}
+
+
+def ea_zeile_loeschen(con, jahr, monat, kategorie, heute=None):
+    """Planzeilen einer freien E&A-Zeile ab Monat entfernen, auch in allen späteren Planjahren."""
+    jahr, monat, kat = _ea_pruefen(con, jahr, monat, kategorie, heute)
+    n = 0
+    for j in [jahr] + [x for x in _plan_jahre(con) if x > jahr]:
+        ab = monat if j == jahr else 1
+        for m, b in con.execute("SELECT monat, betrag FROM plan WHERE jahr=? AND kategorie_id=? AND monat>=? ORDER BY monat",
+                                (j, kat, ab)).fetchall():
+            _protokoll(con, "plan_loeschen", "plan", f"{j}-{m:02d}/{kat}", b, None)
+            n += 1
+        con.execute("DELETE FROM plan WHERE jahr=? AND kategorie_id=? AND monat>=?", (j, kat, ab))
+    con.commit()
+    return {"kategorie_id": kat, "geloescht": n}
+
+
 # --------------------------------------------------------------------------- Buchungen
 def buchung_anlegen(con, datum, konto, betrag, kategorie=None, gegenpartei=None,
                     verwendungszweck=None, notiz=None, art="ausgabe"):

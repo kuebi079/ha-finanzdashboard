@@ -772,15 +772,15 @@ views:
   - type: grid
     column_span: 3
     cards:
-    - type: markdown
-      content: '{% from ''finanzen_tab.jinja'' import ea_tabelle %}{{ ea_tabelle(2026) }}'
+    - type: custom:finanzen-ea-card
+      jahr: 2026
       grid_options:
         columns: full
   - type: grid
     column_span: 3
     cards:
-    - type: markdown
-      content: '{% from ''finanzen_tab.jinja'' import ea_tabelle %}{{ ea_tabelle(2027) }}'
+    - type: custom:finanzen-ea-card
+      jahr: 2027
       grid_options:
         columns: full
 - title: Tabellen

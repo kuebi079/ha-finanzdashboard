@@ -290,6 +290,37 @@ fields:
 
 
 @service
+def finanzen_ea_planwert(jahr, monat, kategorie, betrag, bis_jahresende=False, folgejahre=False):
+    """yaml
+name: E&A-Planwert ändern
+description: Ändert den Planwert einer freien E&A-Zeile (nicht Tabellen-Zeilen, nicht vergangene Monate); optional bis Jahresende und in allen Folgejahren.
+fields:
+  jahr: {required: true, example: 2027, selector: {number: {min: 2025, max: 2035, mode: box}}}
+  monat: {required: true, example: 1, selector: {number: {min: 1, max: 12, mode: box}}}
+  kategorie: {required: true, example: "Freizeit", selector: {text: {}}}
+  betrag: {required: true, description: "Monatsbetrag in €", selector: {number: {min: -100000, max: 100000, step: 0.01, mode: box}}}
+  bis_jahresende: {default: false, selector: {boolean: {}}}
+  folgejahre: {default: false, description: "Zusätzlich alle Monate späterer Planjahre überschreiben (nur mit bis_jahresende)", selector: {boolean: {}}}
+"""
+    _kern("ea_planwert_setzen", int(jahr), int(monat), kategorie, betrag, bool(bis_jahresende), bool(folgejahre))
+    _alles_aktualisieren()
+
+
+@service
+def finanzen_ea_loeschen(jahr, monat, kategorie):
+    """yaml
+name: E&A-Zeile entfernen
+description: Entfernt die Planwerte einer freien E&A-Zeile ab einem Monat, auch in allen späteren Planjahren (nicht Tabellen-Zeilen, nicht vergangene Monate).
+fields:
+  jahr: {required: true, example: 2027, selector: {number: {min: 2025, max: 2035, mode: box}}}
+  monat: {required: true, example: 1, selector: {number: {min: 1, max: 12, mode: box}}}
+  kategorie: {required: true, example: "Freizeit", selector: {text: {}}}
+"""
+    _kern("ea_zeile_loeschen", int(jahr), int(monat), kategorie)
+    _alles_aktualisieren()
+
+
+@service
 def finanzen_saldo_setzen(konto, saldo, datum=None):
     """yaml
 name: Kontostand setzen
