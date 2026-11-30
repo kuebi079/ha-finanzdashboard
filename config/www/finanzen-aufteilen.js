@@ -42,7 +42,7 @@
 
   function html(karte, z) {
     const s0 = karte && Array.isArray(karte._seiten) && karte._seiten[0];
-    const opt = ((s0 && s0.optionen) || []).filter((o) => o.v !== z.kat);
+    const opt = ((s0 && s0.optionen) || []).filter((o) => o.v !== z.kat && o.g !== "umbuchung");   // g = Gruppe
     const teile = Array.isArray(z.teile) ? z.teile : [];
     return `<style>${STIL}</style><div class="at" role="group" aria-label="Aufteilen"><div class="t">Aufteilen</div>
       ${teile.length ? `<div data-teile>${esc(teile.map((t) => `${EUR.format(t.betrag)} ${t.name}${t.rest ? " (Rest)" : ""}`).join(" · "))}</div>` : ""}
@@ -61,15 +61,24 @@
     const rufe = async (dienst, daten) => {
       knoepfe().forEach((b) => { b.disabled = true; });
       meldung.textContent = "Speichere …";
+      let r;
       try {
-        const r = await karte._hass.callService("pyscript", dienst, daten, undefined, false, true);
-        const a = r && r.response;
-        if (!a || a.ok !== true) throw new Error((a && a.fehler) || "keine Antwort");
-        zu();
+        r = await karte._hass.callService("pyscript", dienst, daten, undefined, false, true);
       } catch (err) {
-        meldung.textContent = `Nicht gespeichert: ${(err && err.message) || err}`;
-        knoepfe().forEach((b) => { b.disabled = false; });
+        // Verbindung weg: Der Teil kann schon gespeichert sein. Abtrennen nicht erneut anbieten (sonst doppelt).
+        meldung.textContent = `Verbindung unterbrochen (${(err && err.message) || err}). Vielleicht schon gespeichert: `
+          + "Dialog schließen und die Liste prüfen.";
+        knoepfe().forEach((b) => { b.disabled = b.getAttribute("data-at") === "teil"; });
+        return false;
       }
+      const a = r && r.response;
+      if (!a || a.ok !== true) {
+        meldung.textContent = `Nicht gespeichert: ${(a && a.fehler) || "keine Antwort"}`;
+        knoepfe().forEach((b) => { b.disabled = false; });
+        return false;
+      }
+      zu();
+      return true;
     };
     root.querySelector('[data-at="teil"]').addEventListener("click", () => {
       const b = betragLesen(root.getElementById("at-betrag").value);
@@ -82,16 +91,23 @@
     const auf = root.querySelector('[data-at="aufheben"]');
     if (auf) {
       let bereit = 0;
+      let uhr = null;
       auf.addEventListener("click", () => {
         if (!bereit) {
           bereit = Date.now();
           auf.textContent = "Wirklich aufheben?";
           auf.classList.add("gefahr");
-          setTimeout(() => { bereit = 0; auf.textContent = "Aufteilung aufheben"; auf.classList.remove("gefahr"); }, 4000);
+          uhr = setTimeout(() => { bereit = 0; auf.textContent = "Aufteilung aufheben"; auf.classList.remove("gefahr"); }, 4000);
           return;
         }
         if (Date.now() - bereit < 600) return;
-        rufe("finanzen_aufteilen_aufheben", { buchung_id: id });
+        clearTimeout(uhr);   // läuft der Aufruf länger, setzt der Zeitgeber den Knopf nicht mehr zurück
+        rufe("finanzen_aufteilen_aufheben", { buchung_id: id }).then((ok) => {
+          if (ok) return;
+          bereit = 0;        // nach einem Fehler wieder mit Nachfrage, nie mit einem einzelnen Tipp
+          auf.textContent = "Aufteilung aufheben";
+          auf.classList.remove("gefahr");
+        });
       });
     }
   }

@@ -181,7 +181,8 @@ def uebersicht(con, heute=None):
     heute = heute or dt.date.today()
     kategorien = con.execute(
         "SELECT id, name, gruppe FROM kategorien WHERE aktiv=1 ORDER BY gruppe, sortierung").fetchall()
-    opt = sorted(({"v": k["id"], "t": k["name"]} for k in kategorien), key=lambda o: _sortname(o["t"]))
+    # g = Gruppe: App und Dashboard blenden damit Umbuchungs-Kategorien beim Aufteilen aus
+    opt = sorted(({"v": k["id"], "t": k["name"], "g": k["gruppe"]} for k in kategorien), key=lambda o: _sortname(o["t"]))
     zeilen = _alle_zeilen(con, heute)
     spalten = [
         {"k": "datum", "t": "Datum", "w": "name", "fmt": "text"},
@@ -205,7 +206,15 @@ def uebersicht(con, heute=None):
     seiten = [seite("Alle", "Alle", "Alle Umsätze", zeilen, LIMIT_ALLE),
               seite("Alle", "Ohne Kategorie", "Ohne Kategorie", [z for z in zeilen if not z["kat"]], LIMIT_ALLE)]
     for k in kategorien:
-        rows = [z for z in zeilen if z["kat"] == k["id"]]
+        # aufgeteilte Umsätze stehen auch auf den Seiten ihrer Teile, dort nur mit dem Anteil dieser Kategorie
+        rows = []
+        for z in zeilen:
+            anteil = [t["betrag"] for t in z.get("teile") or [] if t["kat"] == k["id"]]
+            if anteil:
+                summe = round(sum(anteil), 2)
+                rows.append(dict(z, betrag=-summe if z["betrag"] < 0 else summe))
+            elif z["kat"] == k["id"]:
+                rows.append(z)
         if rows:
             seiten.append(seite(GRUPPEN.get(k["gruppe"], k["gruppe"]), k["name"], k["name"], rows, LIMIT_KATEGORIE))
     seiten[0]["optionen"] = opt

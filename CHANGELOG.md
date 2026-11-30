@@ -1,5 +1,13 @@
 # Änderungen
 
+## November 2026 (Nacharbeit Aufteilen)
+
+- **Aufteilen strenger:** Beträge nur positiv mit höchstens zwei Nachkommastellen; Mehrdeutiges wie „1.234“ wird abgelehnt (deutsches Tausenderformat nur mit Komma, z. B. „1.234,56“). Buchungs-IDs müssen ganzzahlig sein. Die Kategorie wird zuerst über ihre ID gesucht, erst dann über den Namen. Eine Ausgabe lässt sich nicht in eine Einnahme-Kategorie aufteilen.
+- **Umsatzliste:** Aufgeteilte Umsätze stehen auch auf den Kategorieseiten ihrer Teile, dort nur mit dem Anteil dieser Kategorie. Die Kategorie-Optionen tragen die Gruppe (`g`); der Aufteilen-Dialog blendet Umbuchungs-Kategorien aus.
+- **Aufteilen-Dialog (`www/finanzen-aufteilen.js`):** Nach einem Verbindungsabbruch wird „Teil abtrennen“ nicht erneut angeboten (der Teil kann schon gespeichert sein). Scheitert „Aufteilung aufheben“, fragt der nächste Versuch wieder nach.
+
+**Beim Update beachten:** `finanzen_aufteilen.py` und `finanzen_umsaetze.py` nach `/config/finanzen/`, `finanzen-aufteilen.js` nach `/config/www/` (`?v=` erhöhen), `pyscript.reload` mit `global_ctx: "*"`, danach `pyscript.finanzen_aktualisieren`, hart neu laden.
+
 ## November 2026 (Aufteilen)
 
 - **Bankumsatz nachträglich aufteilen:** Ein Umsatz lässt sich in Teile mit eigener Kategorie zerlegen, z. B. 80,00 € beim Supermarkt = 20,00 € Lebensmittel + 60,00 € Bargeld, oder ein Einkauf mit zwei Kategorien. Im Dashboard: Zeile in der Umsatzliste antippen; im Notiz-Dialog steht der Abschnitt „Aufteilen“ (Betrag und Kategorie des Teils, „Teil abtrennen“, „Aufteilung aufheben“ mit zwei Tipps). Der Rest bleibt in der Kategorie des Umsatzes.
