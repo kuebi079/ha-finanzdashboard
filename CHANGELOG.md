@@ -1,13 +1,5 @@
 # Änderungen
 
-## November 2026 (Bargeld-Herkunft, Kreditkarte ausgleichen)
-
-- **Bargeld vom Girokonto:** Im Reiter Erfassen erscheint bei Konto Bargeld und Art Einnahme die Zeile **Herkunft** (`Girokonto` / `Extern`). Bei „Girokonto“ wird der Zugang aufs Bargeldkonto als Umbuchung gebucht und die Abhebung („Bargeldauszahlung“) 2 Werktage später auf dem Girokonto vorgemerkt. Steht die Abhebung schon auf dem Girokonto (bis 3 Tage vor bis 10 Tage nach dem Einbuchungstag), wird nichts vorgemerkt. Bei „Extern“ bleibt alles wie bisher.
-- **Kreditkarte ohne Bankanbindung:** Wird die Kartenabrechnung vom Girokonto abgebucht, steigt der von Hand gepflegte Kartenstand automatisch um genau diesen Betrag (nach jedem Bankabruf; jede Abbuchung nur einmal; wurde der Stand ab dem Abbuchungstag schon selbst gesetzt, bleibt er). Standard: aus (`KARTEN = {}`).
-- **Technik:** neue Dateien `finanzen/finanzen_gegenkonto.py` (Logik, Tabelle `gegenkonto_erledigt`) und `pyscript/finanzen_gegenkonto.py` (Trigger auf `sensor.finanzen_bank_status.letzter_abruf`, Dienst `pyscript.finanzen_karte_abrechnen`). Geändert: `pyscript/finanzen_geplant.py` (Weiche in `finanzen_erfassen`), `packages/finanzen_helpers.yaml` (Helfer `input_select.finanzen_buchung_herkunft`), `tools/dashboard_bauen.py` und beide Dashboards (bedingte Zeile im Reiter Erfassen). Tests: `tests/test_gegenkonto.py`.
-
-**Beim Update beachten:** Vorher Datenbank sichern. In `finanzen/finanzen_gegenkonto.py` anpassen: `GIRO` (ID des Girokontos; fehlt sie, gilt das erste Konto vom Typ `giro`), `KARTEN` (Kartenkonto → Stichworte, die alle in Gegenpartei und Verwendungszweck der Abrechnung stehen) und `KARTE_AB` (ältere Abrechnungen bleiben unberührt). Datei nach `/config/finanzen/`, die beiden Pyscript-Dateien nach `/config/pyscript/`, Helfer-Paket neu laden (oder Helfer `finanzen_buchung_herkunft` mit den Optionen „Girokonto“ und „Extern“ von Hand anlegen), `pyscript.reload` mit `global_ctx: "*"`, Dashboards neu einfügen bzw. die bedingte Zeile ergänzen, hart neu laden.
-
 ## November 2026 (Aufteilen)
 
 - **Bankumsatz nachträglich aufteilen:** Ein Umsatz lässt sich in Teile mit eigener Kategorie zerlegen, z. B. 80,00 € beim Supermarkt = 20,00 € Lebensmittel + 60,00 € Bargeld, oder ein Einkauf mit zwei Kategorien. Im Dashboard: Zeile in der Umsatzliste antippen; im Notiz-Dialog steht der Abschnitt „Aufteilen“ (Betrag und Kategorie des Teils, „Teil abtrennen“, „Aufteilung aufheben“ mit zwei Tipps). Der Rest bleibt in der Kategorie des Umsatzes.
@@ -17,6 +9,14 @@
 - **Technik:** neue Dateien `finanzen/finanzen_aufteilen.py` (Logik), `pyscript/finanzen_aufteilen.py` (Dienste `pyscript.finanzen_aufteilen_teil`, `_aufheben`, `_teile` mit Rückgabewert `{ok, fehler}`), `www/finanzen-aufteilen.js` (Zusatz zum Notiz-Dialog). Geändert: `finanzen/finanzen_statistik.py`, `finanzen/finanzen_tag.py`, `finanzen/finanzen_kern.py`, `finanzen/finanzen_umsaetze.py`, `www/finanzen-notiz.js`. Tests: `tests/test_aufteilen.py`.
 
 **Beim Update beachten:** Vorher Datenbank sichern. Die vier geänderten Dateien und `finanzen_aufteilen.py` nach `/config/finanzen/`, `finanzen_aufteilen.py` (die andere Datei gleichen Namens) nach `/config/pyscript/`, `finanzen-aufteilen.js` und `finanzen-notiz.js` nach `/config/www/`, `finanzen-aufteilen.js` als Ressource eintragen (`/local/finanzen-aufteilen.js?v=1`, JavaScript-Modul), bei `finanzen-notiz.js` `?v=` erhöhen, `pyscript.reload` mit `global_ctx: "*"`, danach `pyscript.finanzen_aktualisieren`, hart neu laden. Die Spalten und Trigger legt der Dienst beim Start selbst an. Wer `BARGELD_KAT` anders nennt, passt die Konstante an.
+
+## November 2026 (Bargeld-Herkunft, Kreditkarte ausgleichen)
+
+- **Bargeld vom Girokonto:** Im Reiter Erfassen erscheint bei Konto Bargeld und Art Einnahme die Zeile **Herkunft** (`Girokonto` / `Extern`). Bei „Girokonto“ wird der Zugang aufs Bargeldkonto als Umbuchung gebucht und die Abhebung („Bargeldauszahlung“) 2 Werktage später auf dem Girokonto vorgemerkt. Steht die Abhebung schon auf dem Girokonto (bis 3 Tage vor bis 10 Tage nach dem Einbuchungstag), wird nichts vorgemerkt. Bei „Extern“ bleibt alles wie bisher.
+- **Kreditkarte ohne Bankanbindung:** Wird die Kartenabrechnung vom Girokonto abgebucht, steigt der von Hand gepflegte Kartenstand automatisch um genau diesen Betrag (nach jedem Bankabruf; jede Abbuchung nur einmal; wurde der Stand ab dem Abbuchungstag schon selbst gesetzt, bleibt er). Standard: aus (`KARTEN = {}`).
+- **Technik:** neue Dateien `finanzen/finanzen_gegenkonto.py` (Logik, Tabelle `gegenkonto_erledigt`) und `pyscript/finanzen_gegenkonto.py` (Trigger auf `sensor.finanzen_bank_status.letzter_abruf`, Dienst `pyscript.finanzen_karte_abrechnen`). Geändert: `pyscript/finanzen_geplant.py` (Weiche in `finanzen_erfassen`), `packages/finanzen_helpers.yaml` (Helfer `input_select.finanzen_buchung_herkunft`), `tools/dashboard_bauen.py` und beide Dashboards (bedingte Zeile im Reiter Erfassen). Tests: `tests/test_gegenkonto.py`.
+
+**Beim Update beachten:** Vorher Datenbank sichern. In `finanzen/finanzen_gegenkonto.py` anpassen: `GIRO` (ID des Girokontos; fehlt sie, gilt das erste Konto vom Typ `giro`), `KARTEN` (Kartenkonto → Stichworte, die alle in Gegenpartei und Verwendungszweck der Abrechnung stehen) und `KARTE_AB` (ältere Abrechnungen bleiben unberührt). Datei nach `/config/finanzen/`, die beiden Pyscript-Dateien nach `/config/pyscript/`, Helfer-Paket neu laden (oder Helfer `finanzen_buchung_herkunft` mit den Optionen „Girokonto“ und „Extern“ von Hand anlegen), `pyscript.reload` mit `global_ctx: "*"`, Dashboards neu einfügen bzw. die bedingte Zeile ergänzen, hart neu laden.
 
 ## November 2026 (E&A bearbeiten)
 
