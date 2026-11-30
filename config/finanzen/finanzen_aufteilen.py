@@ -16,6 +16,7 @@ Eigene Löschungen (Neu schreiben, Aufheben) melden sich vorher in aufteilung_fr
 """
 import datetime as dt
 import json
+import re
 import sqlite3
 
 BARGELD_KAT = "bargeld"                      # ANPASSEN: Kategorie-ID für Bargeld
@@ -82,12 +83,24 @@ def _cent(x):
 
 
 def _betrag(wert):
-    try:
-        b = round(abs(float(str(wert).strip().replace(" ", "").replace("€", "").replace(",", "."))), 2)
-    except (TypeError, ValueError):
-        raise AufteilenFehler(f"Ungültiger Betrag: {wert}")
-    if b != b or b == float("inf"):
-        raise AufteilenFehler(f"Ungültiger Betrag: {wert}")
+    """Positiver Betrag mit höchstens zwei Nachkommastellen: 12 · 12,5 · 12.50 · 1.234,56 (mit Leerzeichen/€).
+    Mehrdeutiges wie „1.234“ (Tausender oder drei Nachkommastellen?) wird abgelehnt, nicht geraten."""
+    fehler = AufteilenFehler(f"Ungültiger Betrag: {wert} (positiv, höchstens zwei Nachkommastellen)")
+    if isinstance(wert, bool):
+        raise fehler
+    if isinstance(wert, (int, float)):
+        if wert != wert or wert in (float("inf"), float("-inf")) or wert < 0 or abs(round(wert, 2) - wert) > 1e-9:
+            raise fehler
+        b = round(float(wert), 2)
+    else:
+        s = re.sub(r"[\s€]", "", str(wert if wert is not None else ""))   # \s umfasst auch geschützte Leerzeichen
+        if re.fullmatch(r"[1-9]\d{0,2}(\.\d{3})+,\d{1,2}", s):        # deutsch mit Tausenderpunkt: nur mit Komma eindeutig
+            s = s.replace(".", "").replace(",", ".")
+        elif re.fullmatch(r"\d+([.,]\d{1,2})?", s):
+            s = s.replace(",", ".")
+        else:
+            raise fehler
+        b = round(float(s), 2)
     if b < 0.01:
         raise AufteilenFehler("Der Teil muss größer als 0,00 € sein")
     return b
@@ -97,11 +110,25 @@ def _eur(x):
     return f"{x:,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+def _id(buchung_id):
+    """Buchungs-ID als ganze Zahl („12“, 12, 12.0, „12.0“); alles andere ist ein Fehler, nicht abgerundet."""
+    fehler = AufteilenFehler(f"Ungültige Buchung: {buchung_id}")
+    if isinstance(buchung_id, bool):
+        raise fehler
+    if isinstance(buchung_id, int):
+        return buchung_id
+    if isinstance(buchung_id, float):
+        if buchung_id != buchung_id or not buchung_id.is_integer():
+            raise fehler
+        return int(buchung_id)
+    s = str(buchung_id if buchung_id is not None else "").strip()
+    if not re.fullmatch(r"\d+(\.0+)?", s):
+        raise fehler
+    return int(s.split(".")[0])
+
+
 def _ursprung(con, buchung_id):
-    try:
-        bid = int(float(buchung_id))
-    except (TypeError, ValueError):
-        raise AufteilenFehler(f"Ungültige Buchung: {buchung_id}")
+    bid = _id(buchung_id)
     u = con.execute("""SELECT b.*, c.gruppe FROM buchungen b LEFT JOIN kategorien c ON c.id=b.kategorie_id
                        WHERE b.id=?""", (bid,)).fetchone()
     if not u:
@@ -118,7 +145,7 @@ def teile(con, buchung_id):
     rows = con.execute("""SELECT b.betrag, b.kategorie_id, b.teil_art, c.name FROM buchungen b
                           LEFT JOIN kategorien c ON c.id=b.kategorie_id
                           WHERE b.teil_von=? AND b.teil_art IN ('teil','rest')
-                          ORDER BY CASE b.teil_art WHEN 'teil' THEN 0 ELSE 1 END, b.id""", (int(buchung_id),)).fetchall()
+                          ORDER BY CASE b.teil_art WHEN 'teil' THEN 0 ELSE 1 END, b.id""", (_id(buchung_id),)).fetchall()
     return [{"kategorie": r["kategorie_id"], "name": r["name"] or r["kategorie_id"], "betrag": round(abs(r["betrag"]), 2),
              "rest": r["teil_art"] == "rest"} for r in rows]
 
@@ -153,11 +180,14 @@ def abtrennen(con, buchung_id, betrag, kategorie, heute=None):
             raise AufteilenFehler("Bitte dem Umsatz zuerst eine Kategorie zuordnen")
         if u["gruppe"] == "umbuchung":
             raise AufteilenFehler("Umbuchungen lassen sich nicht aufteilen")
-        kat = con.execute("SELECT id, name, gruppe FROM kategorien WHERE id=? OR name=?", (kategorie, kategorie)).fetchone()
+        kat = (con.execute("SELECT id, name, gruppe FROM kategorien WHERE id=?", (kategorie,)).fetchone()
+               or con.execute("SELECT id, name, gruppe FROM kategorien WHERE name=? ORDER BY id LIMIT 1", (kategorie,)).fetchone())
         if not kat:
             raise AufteilenFehler(f"Unbekannte Kategorie: {kategorie}")
         if kat["gruppe"] == "umbuchung":
             raise AufteilenFehler("Ein Teil kann keine Umbuchung sein")
+        if u["betrag"] < 0 and kat["gruppe"] == "einnahme":
+            raise AufteilenFehler(f"„{kat['name']}“ ist eine Einnahme-Kategorie; eine Ausgabe lässt sich so nicht aufteilen")
         if kat["id"] == u["kategorie_id"]:
             raise AufteilenFehler(f"„{kat['name']}“ ist schon die Kategorie des Rests")
         b = _betrag(betrag)

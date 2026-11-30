@@ -276,5 +276,61 @@ kats = sorted(t["kategorie"] for t in a.teile(c1, bid) if not t["rest"])
 pruefe("I2: kein stiller Verlust (beide Teile da oder der zweite bekam einen Fehler)",
        "fehler" in zweiter or kats == ["bargeld", "drogerie"], (kats, zweiter))
 
+# --- v27: M1 Eingaben streng, M2 Kategorie per ID zuerst und Vorzeichen, M6 IDs streng
+con = db()
+bid = bank(con)
+for eingabe in ("12,345", "-5", "1.234,56,7", "abc"):
+    try:
+        a.abtrennen(con, bid, eingabe, "drogerie")
+        pruefe(f"M1: {eingabe!r} abgelehnt", False)
+    except a.AufteilenFehler:
+        pruefe(f"M1: {eingabe!r} abgelehnt", True)
+r = a.abtrennen(con, bid, "1.234,56".replace("1.234,56", "12,50"), "drogerie")
+pruefe("M1: 12,50 geht", [t["betrag"] for t in r["teile"]] == [12.5, 67.5], r["teile"])
+a.aufheben(con, bid)
+r = a.abtrennen(con, bid, " 7,00 € ", "drogerie")
+pruefe("M1: Leerzeichen und Euro-Zeichen erlaubt", r["teile"][0]["betrag"] == 7.0, r["teile"])
+a.aufheben(con, bid)
+con.execute("INSERT INTO kategorien (id, name, gruppe) VALUES ('kat_x', 'drogerie', 'variabel')")   # Name gleich einer fremden ID
+r = a.abtrennen(con, bid, "5", "drogerie")
+pruefe("M2: ID hat Vorrang vor gleichem Namen", r["teile"][0]["kategorie"] == "drogerie", r["teile"])
+a.aufheben(con, bid)
+try:
+    a.abtrennen(con, bid, "5", "gehalt")
+    pruefe("M2: Ausgabe-Teil mit Einnahme-Kategorie abgelehnt", False)
+except a.AufteilenFehler:
+    pruefe("M2: Ausgabe-Teil mit Einnahme-Kategorie abgelehnt", True)
+for bad in ("12.7", "x", None):
+    try:
+        a.teile(con, bad)
+        pruefe(f"M6: Buchungs-ID {bad!r} abgelehnt", False)
+    except a.AufteilenFehler:
+        pruefe(f"M6: Buchungs-ID {bad!r} abgelehnt", True)
+pruefe("M6: '1.0' als ID geht", a.teile(con, str(float(bid))) == [])
+
+# --- v27 Review: Beträge eindeutig, IDs wirklich ganzzahlig
+con = db()
+bid = bank(con, betrag=-5000.0)          # groß genug: Ablehnung muss am Format liegen, nicht am Rest
+for eingabe in ("0.125", "1.234", 1.005, True, "1e2"):
+    try:
+        a.abtrennen(con, bid, eingabe, "drogerie")
+        pruefe(f"R1: {eingabe!r} abgelehnt", False, a.teile(con, bid))
+        a.aufheben(con, bid)
+    except a.AufteilenFehler:
+        pruefe(f"R1: {eingabe!r} abgelehnt", True)
+con2 = db()
+b2 = bank(con2, betrag=-5000.0)
+r = a.abtrennen(con2, b2, "1.234,56", "drogerie")
+pruefe("R1: 1.234,56 geht", r["teile"][0]["betrag"] == 1234.56, r["teile"])
+a.aufheben(con2, b2)
+r = a.abtrennen(con2, b2, 60.5, "drogerie")
+pruefe("R1: Zahl 60.5 geht", r["teile"][0]["betrag"] == 60.5, r["teile"])
+for bad in (True, "1e2", "12.50"):
+    try:
+        a.teile(con, bad)
+        pruefe(f"R8: Buchungs-ID {bad!r} abgelehnt", False)
+    except a.AufteilenFehler:
+        pruefe(f"R8: Buchungs-ID {bad!r} abgelehnt", True)
+
 print("FEHLER:", FEHLER)
 sys.exit(1 if FEHLER else 0)
