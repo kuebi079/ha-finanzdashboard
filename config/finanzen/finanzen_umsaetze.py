@@ -119,25 +119,58 @@ def _vorschau_zeilen(con, heute):
     return rohzeilen
 
 
+def _eur(x):
+    return f"{x:,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _teile(con):
+    """Aufgeteilte Umsätze (finanzen_aufteilen): {Bankumsatz-ID: [Teile]}; leer, solange es die Spalten nicht gibt."""
+    if not any(r[1] == "teil_von" for r in con.execute("PRAGMA table_info(buchungen)")):
+        return {}, False
+    namen = {r["id"]: r["name"] for r in con.execute("SELECT id, name FROM kategorien")}
+    teile = {}
+    for r in con.execute("""SELECT teil_von, betrag, kategorie_id, teil_art FROM buchungen
+                            WHERE teil_art IN ('teil','rest')
+                            ORDER BY teil_von, CASE teil_art WHEN 'teil' THEN 0 ELSE 1 END, id"""):
+        teile.setdefault(r["teil_von"], []).append({"betrag": round(abs(r["betrag"]), 2), "kat": r["kategorie_id"] or "",
+                                                     "name": namen.get(r["kategorie_id"], r["kategorie_id"] or ""),
+                                                     "rest": r["teil_art"] == "rest"})
+    return teile, True
+
+
 def _alle_zeilen(con, heute):
     ab = (heute - dt.timedelta(days=TAGE)).isoformat()
     pr = _lade("finanzen_pruefen.py", "finanzen_pruefen_anzeige")
     namen = pr.konten_namen(con)
     ende = "b.gegen_ende" if pr.hat_gegenkonto(con) else "NULL"
+    teile, mit_teilen = _teile(con)
+    teil_von = "b.teil_von" if mit_teilen else "NULL"
+    gruppen = {r["id"]: r["gruppe"] for r in con.execute("SELECT id, gruppe FROM kategorien")}
     rohzeilen = []
     for r in con.execute(
             f"""SELECT b.id, b.datum, k.name AS konto, b.betrag, b.gegenpartei, b.verwendungszweck,
-                      b.kategorie_id, b.quelle, {ende} AS ende FROM buchungen b JOIN konten k ON k.id=b.konto_id
+                      b.kategorie_id, b.quelle, {ende} AS ende, {teil_von} AS teil_von
+               FROM buchungen b JOIN konten k ON k.id=b.konto_id
                WHERE b.datum>=? ORDER BY b.datum DESC, b.id DESC""", (ab,)):
+        if r["teil_von"] is not None:
+            continue                        # Hilfszeile einer Aufteilung: steht beim Bankumsatz
         gegen = pr.anzeige_name(r["gegenpartei"], r["ende"], namen).strip()
         zweck = _zweck(r["verwendungszweck"])
         if zweck and zweck.lower() in gegen.lower():
             zweck = ""                      # Text steckt schon im Namen: nicht doppelt zeigen
+        t = teile.get(r["id"])
+        if t:
+            zweck = "aufgeteilt: " + " · ".join(f"{_eur(x['betrag'])} {x['name']}" for x in t)
         text = _zweizeilig(gegen, zweck)
-        rohzeilen.append((r["datum"], 1, r["id"], {
+        zeile = {
             "datum": _de(dt.date.fromisoformat(r["datum"])), "konto": r["konto"], "text": text,
             "art": "Bank" if r["quelle"] == "bank" else "Manuell", "betrag": r["betrag"],
-            "kat": r["kategorie_id"] or "", "_key": {"art": "buchung", "id": r["id"]}, "_c": "diff"}))
+            "kat": r["kategorie_id"] or "", "_key": {"art": "buchung", "id": r["id"]}, "_c": "diff"}
+        if mit_teilen and r["quelle"] == "bank":
+            zeile["aufteilbar"] = bool(r["kategorie_id"]) and gruppen.get(r["kategorie_id"]) != "umbuchung"
+            if t:
+                zeile["teile"] = t
+        rohzeilen.append((r["datum"], 1, r["id"], zeile))
     rohzeilen.extend(_geplante_zeilen(con, heute))
     rohzeilen.extend(_vorschau_zeilen(con, heute))
     rohzeilen.sort(key=lambda t: (t[0], t[1], t[2]), reverse=True)

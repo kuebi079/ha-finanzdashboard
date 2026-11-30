@@ -88,6 +88,8 @@ def _basis(con, konten=None):
         filter_.append("COALESCE(b.vorgemerkt,0)=0")
     if "gegenkonto_id" in spalten:
         filter_.append("b.gegenkonto_id IS NULL")
+    if "teil_von" in spalten:     # aufgeteilte Umsätze: nur die Teile zählen (finanzen_aufteilen), nicht Ursprung und Gegenbuchung
+        filter_.append("COALESCE(b.teil_art,'')<>'gegen' AND NOT EXISTS (SELECT 1 FROM buchungen t WHERE t.teil_von=b.id)")
     if "gegen_ende" in spalten and _spalten(con, "eigene_konten"):
         filter_.append("NOT (c.id IS NULL AND b.gegen_ende IS NOT NULL AND b.gegen_ende IN (SELECT ende FROM eigene_konten))")
     zusatz = "".join(f" AND {f}" for f in filter_)
@@ -332,7 +334,7 @@ def stat_loeschen(con, name):
 
 # Gegenparteien, die keine Händler sind (eigene Überweisungen, Sparbuchungen): Teilstrings der normalisierten Gegenpartei.
 # Beispiel: HAENDLER_AUSSCHLUSS = ("kleingeld plus", "mustermann")
-HAENDLER_AUSSCHLUSS = ()
+HAENDLER_AUSSCHLUSS = ("bargeld beim einkauf",)   # Bargeld-Teil aufgeteilter Umsätze (finanzen_aufteilen)
 
 
 def haendler(con, monate=12, limit=300, konten=None, heute=None):

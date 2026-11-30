@@ -310,11 +310,14 @@ def buchung_loeschen(con, buchung_id):
 
 
 def letzte_buchungen(con, anzahl=40):
+    # Hilfszeilen aufgeteilter Umsätze (finanzen_aufteilen) nicht zeigen, falls es die Spalte gibt
+    ohne = (" WHERE b.teil_von IS NULL" if any(r[1] == "teil_von" for r in con.execute("PRAGMA table_info(buchungen)"))
+            else "")
     rows = con.execute(
-        """SELECT b.id, b.datum, b.betrag, b.gegenpartei, b.verwendungszweck, b.notiz, b.quelle,
+        f"""SELECT b.id, b.datum, b.betrag, b.gegenpartei, b.verwendungszweck, b.notiz, b.quelle,
                   b.konto_id, k.name AS konto, b.kategorie_id, c.name AS kategorie
            FROM buchungen b JOIN konten k ON k.id=b.konto_id
-           LEFT JOIN kategorien c ON c.id=b.kategorie_id
+           LEFT JOIN kategorien c ON c.id=b.kategorie_id{ohne}
            ORDER BY b.datum DESC, b.id DESC LIMIT ?""", (anzahl,))
     return [dict(r) for r in rows]
 

@@ -173,6 +173,7 @@ customElements.whenDefined("finanzen-grid-card").then((cls) => {
 
     const host = document.createElement("div");
     host.setAttribute("data-finanzen-dialog", "");
+    host.__zeile = z; host.__karte = karte; host.__id = id;   // für finanzen-aufteilen.js
     document.body.appendChild(host);
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = `<style>${DIALOG_STIL}</style>
@@ -191,6 +192,7 @@ customElements.whenDefined("finanzen-grid-card").then((cls) => {
     const meldung = root.getElementById("nz-meldung");
     const zu = () => { document.removeEventListener("keydown", taste); host.remove(); };
     const taste = (e) => { if (e.key === "Escape") zu(); };
+    host.__zu = zu;
     const speichern = async () => {
       const neu = feld.value.replace(/\s+/g, " ").trim().slice(0, 500);
       if (neu === alt) { zu(); return; }
