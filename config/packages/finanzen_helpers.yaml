@@ -318,6 +318,12 @@ input_select:
     options:
       - "Ausgabe"
       - "Einnahme"
+  finanzen_buchung_herkunft:
+    name: Finanzen Buchung Herkunft
+    icon: mdi:cash-refund
+    options:
+      - "Girokonto"
+      - "Extern"
   finanzen_buchung_konto:
     name: Finanzen Buchung Konto
     icon: mdi:bank

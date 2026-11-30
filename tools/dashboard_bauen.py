@@ -225,8 +225,14 @@ def erfassen():
         gitter(heading("Umsatz erfassen", "mdi:cash-plus"),
                text("Eine Maske für alles. **Girokonto und Gemeinschaftskonto** (sowie Extra-Konten mit Gegenkonto): Der Eintrag wird vorgemerkt, "
                     "zählt sofort im Stand der Tagesvorschau und verschwindet von selbst, sobald der Bankumsatz da ist. **Bargeld und Karten** ohne "
-                    "Bankanbindung: Der Eintrag wird direkt gebucht. Eine Wiederholung gibt es nur bei vorgemerkten Konten. Kategorie leer lassen = automatisch."),
+                    "Bankanbindung: Der Eintrag wird direkt gebucht. Eine Wiederholung gibt es nur bei vorgemerkten Konten. Kategorie leer lassen = automatisch. "
+                    "**Bargeld-Einnahme mit Herkunft Girokonto:** wird als Umbuchung gebucht, die Abhebung 2 Werktage später auf dem Girokonto vorgemerkt."),
                entities(("input_select.finanzen_buchung_konto", "Konto"), ("input_select.finanzen_buchung_art", "Art"),
+                        ({"type": "conditional",
+                          "conditions": [{"entity": "input_select.finanzen_buchung_konto", "state": "Bargeld"},
+                                         {"entity": "input_select.finanzen_buchung_art", "state": "Einnahme"}],
+                          "row": {"entity": "input_select.finanzen_buchung_herkunft",
+                                  "name": "Herkunft (Girokonto = Abhebung wird vorgemerkt)"}}, None),
                         ("input_datetime.finanzen_buchung_datum", "Datum"), ("input_number.finanzen_buchung_betrag", "Betrag"),
                         ({"type": "custom:finanzen-haendler-card", "entity": "input_text.finanzen_buchung_text", "name": "Händler / Notiz"}, None),
                         ("input_select.finanzen_geplant_wiederholung", "Wiederholung"),
