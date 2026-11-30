@@ -206,13 +206,20 @@ def serie_umschalten(con, serie_id, ab=None):
             "ende_ab": erster.isoformat() if erster else None}
 
 
+def _ohne_teile(con, alias=""):
+    """SQL-Bedingung, die Hilfszeilen aufgeteilter Umsätze (finanzen_aufteilen, Spalte teil_von) ausschließt."""
+    if any(r[1] == "teil_von" for r in con.execute("PRAGMA table_info(buchungen)")):
+        return f" AND {alias}teil_von IS NULL"
+    return ""
+
+
 def manuelle_abgleichen(con):
     """Selbst nachgetragene Zukunftsbuchungen entfernen, sobald der echte Bankumsatz da ist."""
     entfernt = 0
     heute = dt.date.today()
     for m in con.execute(
-            """SELECT b.* FROM buchungen b JOIN konten k ON k.id=b.konto_id
-               WHERE b.quelle='manuell' AND k.typ IN ('giro','gemeinschaft') AND b.datum<=?""",
+            f"""SELECT b.* FROM buchungen b JOIN konten k ON k.id=b.konto_id
+               WHERE b.quelle='manuell' AND k.typ IN ('giro','gemeinschaft') AND b.datum<=?{_ohne_teile(con, 'b.')}""",
             (heute.isoformat(),)).fetchall():
         if not m["erstellt_am"] or m["datum"] <= str(m["erstellt_am"])[:10]:
             continue   # nur Buchungen, die als Zukunftsbuchung angelegt wurden
@@ -360,8 +367,8 @@ def vorschau(con, heute=None):
         tage = {start + dt.timedelta(days=i): [] for i in range((ende - start).days + 1)}
         # Vergangenheit und heute: echte Umsätze
         for b in con.execute(
-                """SELECT datum, betrag, gegenpartei, verwendungszweck, kategorie_id, quelle FROM buchungen
-                   WHERE konto_id=? AND datum BETWEEN ? AND ? AND (quelle='bank' OR datum<=?)""",
+                f"""SELECT datum, betrag, gegenpartei, verwendungszweck, kategorie_id, quelle FROM buchungen
+                   WHERE konto_id=? AND datum BETWEEN ? AND ? AND (quelle='bank' OR datum<=?){_ohne_teile(con)}""",
                 (k["id"], start.isoformat(), heute.isoformat(), heute.isoformat())):
             tage[_datum(b["datum"])].append({
                 "t": b["gegenpartei"] or b["verwendungszweck"] or "?", "b": round(b["betrag"], 2),
