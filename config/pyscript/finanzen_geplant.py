@@ -4,6 +4,7 @@ from homeassistant.exceptions import HomeAssistantError
 DB = "/config/finanzen/finanzen.db"
 PFAD = "/config/finanzen/finanzen_geplant.py"
 PFAD_KAT = "/config/finanzen/finanzen_geplant_kat.py"
+PFAD_GK = "/config/finanzen/finanzen_gegenkonto.py"
 SENSOR = "sensor.finanzen_geplant"
 F_DATUM = "input_datetime.finanzen_buchung_datum"
 F_BETRAG = "input_number.finanzen_buchung_betrag"
@@ -12,6 +13,7 @@ F_KONTO = "input_select.finanzen_buchung_konto"
 F_KATEGORIE = "input_select.finanzen_buchung_kategorie"
 F_TEXT = "input_text.finanzen_buchung_text"
 F_WIEDERHOLUNG = "input_select.finanzen_geplant_wiederholung"
+F_HERKUNFT = "input_select.finanzen_buchung_herkunft"
 
 
 @pyscript_compile
@@ -23,8 +25,18 @@ def _lade(pfad):
     return modul
 
 
+@pyscript_compile
+def _lade_tolerant(pfad):
+    """Wie _lade, aber ein fehlender oder defekter Gegenkonto-Kern legt die Tagesvorschau nicht lahm."""
+    try:
+        return _lade(pfad)
+    except Exception:
+        return None
+
+
 gp = task.executor(_lade, PFAD)
 kt = task.executor(_lade, PFAD_KAT)
+gk = task.executor(_lade_tolerant, PFAD_GK)
 
 
 def _k(name, *args, **kwargs):
@@ -43,6 +55,18 @@ def _g(name, *args, **kwargs):
             raise HomeAssistantError(f"Geplant: {err}")
         log.error(f"Finanzen-Geplant: {name} fehlgeschlagen: {err!r}")
         raise HomeAssistantError(f"Geplant: interner Fehler bei {name} ({err})")
+
+
+def _gk(name, *args, **kwargs):
+    if gk is None:
+        raise HomeAssistantError("Bargeld: Modul finanzen_gegenkonto.py konnte nicht geladen werden")
+    try:
+        return task.executor(gk.ausfuehren, DB, name, *args, **kwargs)
+    except Exception as err:
+        if type(err).__name__ == "GegenkontoFehler":
+            raise HomeAssistantError(f"Bargeld: {err}")
+        log.error(f"Finanzen-Geplant: Gegenkonto {name} fehlgeschlagen: {err!r}")
+        raise HomeAssistantError(f"Bargeld: interner Fehler bei {name} ({err})")
 
 
 def _sensor():
@@ -102,19 +126,35 @@ fields:
     _sensor()
 
 
+def _bargeld_einbuchen(konto):
+    """Bargeld vom Girokonto: Umbuchung aufs Bargeldkonto plus Vormerkung der Abhebung (Kern finanzen_gegenkonto)."""
+    r = _gk("bargeld_einbuchen", _wert(F_DATUM), _wert(F_BETRAG), _wert(F_TEXT), konto)
+    log.info(f"Finanzen-Geplant: Bargeld eingebucht {r}")
+    input_number.set_value(entity_id=F_BETRAG, value=0)
+    input_text.set_value(entity_id=F_TEXT, value="")
+    service.call("pyscript", "finanzen_tage_aktualisieren", blocking=True)
+    service.call("pyscript", "finanzen_aktualisieren")
+    _sensor()
+
+
 @service
 def finanzen_erfassen():
     """yaml
 name: Umsatz erfassen
-description: Eine Eingabemaske für alles. Girokonto, Gemeinschaftskonto und Extra-Konten mit Gegenkonto werden vorgemerkt (zählen sofort im Stand und verschwinden, sobald der Bankumsatz da ist); Bargeld und Karten ohne Bankanbindung werden direkt gebucht.
+description: Eine Eingabemaske für alles. Girokonto, Gemeinschaftskonto und Extra-Konten mit Gegenkonto werden vorgemerkt (zählen sofort im Stand und verschwinden, sobald der Bankumsatz da ist); Bargeld und Karten ohne Bankanbindung werden direkt gebucht. Bargeld-Einnahme mit Herkunft Girokonto wird als Umbuchung gebucht und die Abhebung 2 Werktage später auf dem Girokonto vorgemerkt.
 """
     konto = _wert(F_KONTO)
     if not konto:
         raise HomeAssistantError("Erfassen: Bitte ein Konto wählen")
+    wiederholung = _wert(F_WIEDERHOLUNG) or "einmalig"
     if _g("vormerkbar", konto):
         service.call("pyscript", "finanzen_geplant_neu")
+    elif state.get(F_ART) == "Einnahme" and _wert(F_HERKUNFT) == "Girokonto" and konto in (_gk("bargeld_konten") or []):
+        if wiederholung != "einmalig":
+            raise HomeAssistantError("Erfassen: Eine Wiederholung gibt es nur bei vorgemerkten Konten (Girokonto, Gemeinschaftskonto, Extra-Konten)")
+        _bargeld_einbuchen(konto)
     else:
-        if (_wert(F_WIEDERHOLUNG) or "einmalig") != "einmalig":
+        if wiederholung != "einmalig":
             raise HomeAssistantError("Erfassen: Eine Wiederholung gibt es nur bei vorgemerkten Konten (Girokonto, Gemeinschaftskonto, Extra-Konten)")
         service.call("pyscript", "finanzen_formular_buchen")
     try:
