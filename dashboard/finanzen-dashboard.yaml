@@ -1057,6 +1057,8 @@ views:
       entities:
       - entity: input_select.finanzen_sim_horizont
         name: Zeithorizont Tabelle
+      - entity: input_number.finanzen_sim_alltag
+        name: Alltagsausgaben (% vom Plan)
     - type: custom:finanzen-grid-card
       entity: sensor.finanzen_sim
       pages: seiten

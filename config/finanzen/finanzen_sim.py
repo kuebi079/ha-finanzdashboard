@@ -9,6 +9,7 @@ Ausgangspunkt: aktuelle Kontostände + bestehende Planung
   - Konten mit Tagesvorschau (Giro, Gemeinschaftskonto …): erkannte Serien, geplante und vorgemerkte Umsätze
     (finanzen_tag.vorschau, hier auf 12 Monate verlängert).
   - Übrige liquide Konten (z. B. Tagesgeld ohne Bankanbindung): aktueller Stand.
+  - Girokonto: zusätzlich die noch nicht verplanten Budgets aus E&A (siehe budgets_einrechnen, Regler „Alltagsausgaben“).
   - Optional, nur wenn ein Modul finanzen_extra.py vorhanden ist (gehört nicht zu dieser Vorlage): Extra-Konten bekommen zusätzlich die
     geplanten Zu- und Abgänge aus der Planung der Girokonten, und Überweisungen zwischen Konten mit Vorschau werden beim Empfänger
     gegengebucht (gegenbuchungen). Fehlt das Modul, überspringt der Simulator diesen Teil ohne Fehlermeldung.
@@ -30,6 +31,16 @@ TAGE = 365
 STANDARD_SZENARIO = "Standard"
 WIEDERHOLUNGEN = {"einmalig": 0, "monatlich": 1, "alle 3 Monate": 3, "halbjährlich": 6, "jährlich": 12}
 WIEDERHOLUNG_NAME = {v: k for k, v in WIEDERHOLUNGEN.items()}
+
+# Budgets aus E&A: was in der Tagesvorschau nicht schon geplant (bzw. im laufenden Monat gebucht) ist, geht vom Girokonto ab.
+# Gilt für alle Kategorien der Gruppe „variabel“ und die zusätzlich genannten.
+GIRO = "giro"            # ID des Girokontos; fehlt sie, gilt das erste Konto vom Typ „giro“
+BUDGET_AUS_PLAN = True   # False = aus
+BUDGET_ZUSATZ = ()       # weitere Kategorie-IDs, z. B. ("persoenliches_budget",)
+# Optional: Posten mit diesem Namensteil (klein geschrieben) zählen zum Budget, auch wenn sie anders kategorisiert sind,
+# z. B. {"taschengeld": "name des empfängers"}
+BUDGET_NAMEN = {}
+BUDGET_TAGE = (1, 8, 15, 22)   # Der offene Monatsrest wird in gleichen Teilen an diesen Tagen abgezogen
 
 
 class SimFehler(ValueError):
@@ -294,6 +305,89 @@ def gegenbuchungen(con, tagmod, voll, heute):
                 t["p"].sort(key=lambda x: -x["b"])
 
 
+def alltag_prozent(con):
+    """Regler „Alltagsausgaben in %“: Anteil der variablen E&A-Budgets, mit dem der Simulator rechnet (Standard 100)."""
+    con.execute("CREATE TABLE IF NOT EXISTS sim_einstellungen (name TEXT PRIMARY KEY, wert TEXT)")
+    r = con.execute("SELECT wert FROM sim_einstellungen WHERE name='alltag_prozent'").fetchone()
+    return float(r[0]) if r else 100.0
+
+
+def alltag_setzen(con, prozent):
+    try:
+        p = float(str(prozent).replace(",", "."))
+    except ValueError:
+        raise SimFehler("Prozentwert ungültig")
+    if not 0 <= p <= 150:
+        raise SimFehler("Alltagsausgaben müssen zwischen 0 und 150 % liegen")
+    alltag_prozent(con)   # legt die Tabelle an
+    con.execute("INSERT OR REPLACE INTO sim_einstellungen (name, wert) VALUES ('alltag_prozent', ?)", (str(p),))
+    con.commit()
+    return {"alltag": p}
+
+
+def _girokonto(con, voll):
+    if GIRO in voll:
+        return GIRO
+    for r in con.execute("SELECT id FROM konten WHERE typ='giro' ORDER BY sortierung, id"):
+        if r[0] in voll:
+            return r[0]
+    return None
+
+
+def budgets_einrechnen(con, kern, voll, heute, ende):
+    """Abzüge vom Girokonto für die noch nicht verplanten Budgets aus E&A: ({Datum: Betrag (negativ)}, {Monat: Rest}).
+
+    Je Monat und Kategorie: Planwert minus künftige Girokonto-Abgänge der Vorschau (gleiche Kategorie oder Namensteil aus
+    BUDGET_NAMEN), im laufenden Monat zusätzlich minus Ist. Nie unter 0. Angebrochene Monate am Ende zählen anteilig."""
+    giro = _girokonto(con, voll)
+    if not giro:
+        return {}, {}
+    kats = {r["id"]: (r["name"], r["gruppe"]) for r in con.execute("SELECT id, name, gruppe FROM kategorien")}
+    iso = heute.isoformat()
+    abzug, reste = {}, {}
+    faktor = alltag_prozent(con) / 100.0   # wirkt nur auf die Gruppe „variabel“
+    j, m = heute.year, heute.month
+    while dt.date(j, m, 1) <= ende:
+        monat = f"{j}-{m:02d}"
+        laufend = (j, m) == (heute.year, heute.month)
+        plan, _q = kern.plan_monat(con, j, m)
+        ist = kern.ist_monat(con, j, m)[0] if laufend else {}
+        posten = [(t["d"], p) for t in voll[giro]["tage"] if t["d"][:7] == monat for p in t["p"] if p["a"] != "gegenbuchung"]
+        rest = 0.0
+        for kid, soll in plan.items():
+            name, gruppe = kats.get(kid, (kid, ""))
+            if not soll or soll <= 0 or (gruppe != "variabel" and kid not in BUDGET_ZUSATZ):
+                continue
+            teil = BUDGET_NAMEN.get(kid)
+            gedeckt = max(0.0, ist.get(kid, 0.0))
+            for d, p in posten:
+                if p["b"] >= 0:
+                    continue
+                per_name = bool(teil) and teil in (p["t"] or "").lower()
+                if p["a"] == "bank":
+                    # schon im Ist enthalten, außer es ist anders kategorisiert und zählt nur über den Namen
+                    if laufend and per_name and p.get("k") != name:
+                        gedeckt += -p["b"]
+                elif d > iso and (p.get("k") == name or per_name):
+                    gedeckt += -p["b"]
+            if gruppe == "variabel":
+                soll = soll * faktor
+            rest += max(0.0, soll - gedeckt)
+        tage = [dt.date(j, m, t) for t in BUDGET_TAGE]
+        if laufend:
+            tage = [d for d in tage if d > heute]
+            if not tage:
+                letzter = dt.date(j, m, calendar.monthrange(j, m)[1])
+                tage = [letzter] if letzter > heute else []
+        if tage and rest:
+            for d in tage:
+                if d <= ende:
+                    abzug[d.isoformat()] = abzug.get(d.isoformat(), 0.0) - rest / len(tage)
+        reste[monat] = round(rest, 2)
+        j, m = kern._monat_plus(j, m, 1)
+    return abzug, reste
+
+
 def simulation(con, heute=None, tage=TAGE):
     einrichten(con)
     heute = heute or dt.date.today()
@@ -336,6 +430,15 @@ def simulation(con, heute=None, tage=TAGE):
                         korrektur.setdefault(extra_id, {})[tag_iso] = korrektur.setdefault(extra_id, {}).get(tag_iso, 0.0) + g["betrag"]
         except Exception:
             pass
+    budgets, fehler = None, None
+    if voll and BUDGET_AUS_PLAN:
+        try:
+            giro = _girokonto(con, voll)
+            abzug, budgets = budgets_einrechnen(con, kern, voll, heute, ende)
+            for d, b in abzug.items():
+                korrektur.setdefault(giro, {})[d] = korrektur.setdefault(giro, {}).get(d, 0.0) + b
+        except Exception as err:
+            fehler = f"Budgets aus E&A nicht eingerechnet ({err!r})"
     for k in kern.konten(con):
         if k["typ"] not in kern.LIQUIDE_TYPEN:
             continue
@@ -415,7 +518,8 @@ def simulation(con, heute=None, tage=TAGE):
     return {"_liste": liste, "_reihen": voll_reihen,
             "berechnet": _jetzt(), "heute": heute.isoformat(), "zeilen": zeilen, "reihen": reihen,
             "posten": posten, "szenarien": [{"name": n, "aktiv": a, "anzahl": anz.get(n, 0)} for n, a in szenarien.items()],
-            "ohne_konto": sorted(set(ohne_konto)), "konten": [namen[k] for k in basis]}
+            "ohne_konto": sorted(set(ohne_konto)), "konten": [namen[k] for k in basis],
+            "budgets": budgets, "alltag": alltag_prozent(con), "fehler": fehler}
 
 
 # --------------------------------------------------------------------------- Anzeige
@@ -457,7 +561,10 @@ def seiten_aus(e, monate=12):
                 "hinweis": "„Ohne“ = aktuelle Stände plus bestehende Planung (Serien, geplant, vorgemerkt), „mit“ = zusätzlich die simulierten Umsätze "
                            "der eingeschalteten Szenarien. Tiefster Stand = niedrigster Stand mit Simulation im gewählten Zeitraum; „–“ heißt: "
                            "das Konto fällt nach heute nicht unter seinen heutigen Stand. Den Zeitraum stellst du über „Zeithorizont Tabelle“ ein. "
-                           "Es ändert sich nichts an den echten Daten.",
+                           "Die noch nicht verplanten Budgets aus E&A (variable Ausgaben) gehen wöchentlich vom Girokonto ab. "
+                           f"Variable Ausgaben gerechnet mit {e.get('alltag', 100):.0f} % des Plans (Regler „Alltagsausgaben“). "
+                           "Es ändert sich nichts an den echten Daten."
+                           + (f" ACHTUNG: {e['fehler']}." if e.get("fehler") else ""),
                 "spalten": [
                     {"k": "name", "t": "Konto", "w": "name", "fmt": "text"},
                     {"k": "heute", "t": "Heute", "fmt": "eur0"},

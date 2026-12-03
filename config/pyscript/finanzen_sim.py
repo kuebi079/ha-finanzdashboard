@@ -13,6 +13,7 @@ F_WIEDERHOLUNG = "input_select.finanzen_geplant_wiederholung"
 S_SZENARIO = "input_text.finanzen_sim_szenario"
 S_GEGEN = "input_select.finanzen_sim_gegenkonto"
 S_ANZAHL = "input_number.finanzen_sim_anzahl"
+S_ALLTAG = "input_number.finanzen_sim_alltag"
 S_ANSICHT = "input_select.finanzen_sim_ansicht"
 S_HORIZONT = "input_select.finanzen_sim_horizont"
 HORIZONTE = {"1 Monat": 1, "2 Monate": 2, "3 Monate": 3, "6 Monate": 6, "9 Monate": 9, "12 Monate": 12}
@@ -90,6 +91,24 @@ def finanzen_sim_automatisch(**kwargs):
 @state_trigger(S_ANSICHT + " or " + S_HORIZONT)
 def finanzen_sim_ansicht(**kwargs):
     _anzeigen()
+
+
+@time_trigger("startup")
+def finanzen_sim_alltag_anzeigen():
+    """Regler auf den gespeicherten Wert stellen (wichtig beim ersten Start: Standard ist 100 %, nicht 0)."""
+    if state.exist(S_ALLTAG):
+        input_number.set_value(entity_id=S_ALLTAG, value=_s("alltag_prozent"))
+
+
+@state_trigger(S_ALLTAG)
+def finanzen_sim_alltag(**kwargs):
+    task.unique("finanzen_sim_alltag")
+    task.sleep(1)
+    w = _wert(S_ALLTAG)
+    if w is None:
+        return
+    _s("alltag_setzen", w)
+    _neu_rechnen()
 
 
 @service

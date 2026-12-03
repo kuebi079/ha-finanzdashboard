@@ -519,7 +519,8 @@ def simulator():
                         ("input_number.finanzen_sim_anzahl", "Anzahl Wiederholungen (0 = unbegrenzt)")),
                knopf("mdi:plus-circle", "Simulieren", "pyscript.finanzen_sim_neu")),
         gitter(heading("Kontostände & Szenarien", "mdi:table"),
-               entities(("input_select.finanzen_sim_horizont", "Zeithorizont Tabelle")),
+               entities(("input_select.finanzen_sim_horizont", "Zeithorizont Tabelle"),
+                        ("input_number.finanzen_sim_alltag", "Alltagsausgaben (% vom Plan)")),
                tabelle("sensor.finanzen_sim", "pyscript.finanzen_sim_aktion"), spanne=2)]}
 
 

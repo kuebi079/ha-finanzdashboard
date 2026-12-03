@@ -1,5 +1,14 @@
 # Änderungen
 
+## Dezember 2026 (Simulator: Budgets aus E&A und Regler „Alltagsausgaben“)
+
+- **Budgets gehen vom Girokonto ab:** Die Kontostand-Simulation zieht die noch nicht verplanten variablen E&A-Budgets wöchentlich vom Girokonto ab (im laufenden Monat Plan minus Ist). Was schon geplant oder vorgemerkt ist, zählt nicht doppelt. Bisher wuchs das Girokonto in der Simulation, weil Alltagsausgaben fehlten.
+- **Regler „Alltagsausgaben (% vom Plan)“** (0 bis 150 %, Standard 100) im Reiter Simulator: Planwerte sind Richtwerte, mit dem Regler siehst du, wie sich weniger oder mehr Alltagsausgaben auswirken.
+- **Anpassen** (oben in `finanzen/finanzen_sim.py`): `GIRO`, `BUDGET_ZUSATZ` (weitere Kategorien), `BUDGET_NAMEN`, `BUDGET_AUS_PLAN = False` schaltet den Abzug aus.
+- Tests: `tests/test_sim.py`.
+
+**Beim Update beachten:** Vorher Datenbank sichern. `finanzen/finanzen_sim.py` nach `/config/finanzen/`, `pyscript/finanzen_sim.py` (die andere Datei gleichen Namens) nach `/config/pyscript/`, den Helfer `input_number.finanzen_sim_alltag` aus `packages/finanzen_helpers.yaml` übernehmen (Helfer neu laden), `pyscript.reload` mit `global_ctx: "*"`, Zeile „Alltagsausgaben“ im Reiter Simulator ergänzen oder Dashboards neu einfügen.
+
 ## November 2026 (Nacharbeit Aufteilen)
 
 - **Aufteilen strenger:** Beträge nur positiv mit höchstens zwei Nachkommastellen; Mehrdeutiges wie „1.234“ wird abgelehnt (deutsches Tausenderformat nur mit Komma, z. B. „1.234,56“). Buchungs-IDs müssen ganzzahlig sein. Die Kategorie wird zuerst über ihre ID gesucht, erst dann über den Namen. Eine Ausgabe lässt sich nicht in eine Einnahme-Kategorie aufteilen.

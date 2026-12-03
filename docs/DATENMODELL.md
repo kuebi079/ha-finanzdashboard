@@ -35,6 +35,7 @@ Datei: `/config/finanzen/finanzen.db`. Das ursprüngliche Schema (Version 1) ste
 | `klarna` | Klarna-Historie, geplante Raten |
 | `planspiel_eintrag` | Änderungen des Planspiels (Reiter Simulator): `tabelle_id` (oder `kategorie`), `ziel` (Zeilen-ID, Kategorie-ID oder `n:<name>` für eine im Planspiel neue Position), `name`, `aktion` (set, delta, neu, entfernen, avg), `ab`/`bis` (Monatsindex Jahr·12+Monat−1), `betrag`, `notiz`. Wird automatisch angelegt, berührt keine echten Daten |
 | `sim_szenarien` / `sim_posten` | Kontostand-Simulation (Reiter Simulator): Szenarien (Name, `aktiv`) und simulierte Umsätze (Konto, optional `gegen_id` für Umbuchungen, Datum, Betrag, Rhythmus in Monaten, Anzahl Wiederholungen). Beide werden automatisch angelegt und fließen nirgends in echte Auswertungen ein |
+| `sim_einstellungen` | Einstellungen der Kontostand-Simulation: `name`, `wert` (derzeit `alltag_prozent` = Prozent der Alltagsausgaben, Standard 100). Wird automatisch angelegt |
 | `sim_plan` | optional: Text-Muster → Extra-Konto für das Modul `finanzen_extra.py` (nicht Teil der Vorlage); ohne das Modul ungenutzt |
 | `kredite` | Vertragsdaten je Kredit: Name, Startdatum, Sollzins, Effektivzins, Rate, Kategorie der Rate auf dem Konto |
 | `kredit_ist` | Auszahlungen, Raten mit Zinsanteil und Sondertilgungen (`art` = auszahlung, rate, sonder; `quelle` = import, manuell) |

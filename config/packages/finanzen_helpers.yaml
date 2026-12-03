@@ -4,6 +4,14 @@
 # Die Auswahllisten (input_select) füllt pyscript/finanzen.py beim Start aus der Datenbank (set_options);
 # die Einträge hier sind nur Platzhalter. Die Startwerte (initial) gelten nach jedem Neustart von Home Assistant.
 input_number:
+  finanzen_sim_alltag:   # ohne initial: der Wert bleibt nach einem Neustart erhalten
+    name: Finanzen Sim Alltag
+    icon: mdi:cart-percent
+    min: 0
+    max: 150
+    step: 5
+    mode: slider
+    unit_of_measurement: "%"
   finanzen_sim_anzahl:
     name: Finanzen Sim Anzahl
     icon: mdi:repeat
