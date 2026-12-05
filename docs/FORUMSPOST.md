@@ -23,6 +23,10 @@ Ein Dashboard mit SQLite-Datenbank und Pyscript, alles lokal, keine Cloud, kein 
 - **Umsatzliste mit Blick nach vorn:** auch alles Geplante (Serien, Vormerkungen, Gegenbuchungen) bis rund ein Jahr voraus, nach Datum sortierbar
 - fast alles nachträglich **über das Dashboard änderbar** (Datum geplanter Umsätze, Positionen der Rückstellungs-Tabellen mit Dropdown und jahresgenauem Entfernen) – ohne YAML und ohne KI
 - **Planspiel „Was wäre, wenn?“** (neuer Reiter Simulator): in den Fach-Tabellen Positionen ändern, hinzufügen oder entfernen (einen Monat, bis Jahresende oder dauerhaft) und sofort sehen, wie viel pro Monat und pro Woche frei bleibt und wie sich die Gesamtausgaben ändern. Verändert keine echten Daten, jede Änderung ist einzeln oder komplett rückgängig. Die variablen Budgets aus dem Plan werden dabei vom Girokonto abgezogen; weil Planwerte nur Richtwerte sind, gibt es den Regler „Alltagsausgaben in %“. Dazu eine **Kontostand-Simulation** („Was passiert mit meinen Konten, wenn ich im März 2.000 € für ein Auto umbuche?“) mit Szenarien zum Ein- und Ausschalten
+- **Eine Erfassungsmaske für alles:** je nach Konto wird vorgemerkt (z. B. Girokonto) oder direkt gebucht (Bargeld, Karte ohne Bankanbindung); das Feld „Händler / Notiz“ schlägt bekannte Händler aus den Bankumsätzen vor
+- **Umsätze aufteilen:** einen Bankumsatz nachträglich in Teile mit eigener Kategorie zerlegen (80,00 € Supermarkt = 20,00 € Lebensmittel + 60,00 € Bargeld), der Bankumsatz selbst bleibt unverändert
+- **E&A direkt bearbeiten:** Planwert antippen und ändern (ein Monat oder bis Dezember), Zeilen anlegen und entfernen; Ist-Werte und vergangene Monate sind gesperrt
+- **Bargeld und Kreditkarte:** Bei „Bargeld vom Girokonto“ wird die Abhebung gleich mit vorgemerkt; den von Hand gepflegten Kartenstand kann das Dashboard bei der Abrechnung automatisch ausgleichen (muss in einer Python-Datei eingerichtet werden)
 - **Notiz je Buchung:** Tipp auf eine Zeile in Umsätze oder Prüfen öffnet einen Dialog (z. B. was gekauft wurde, bei Amazon-Buchungen mit Link zur Bestellung); das Suchfeld findet auch Notizen
 - **Abgleich mit Empfänger-Stichwort:** Für Zahlungen mit schwankendem Betrag (Strom, Handy …) setzt du an der Vormerkung ein Stichwort; dann gilt der Bankumsatz dieses Empfängers als Gegenstück, der Planbetrag bleibt fest
 - **Konto-Kacheln mit Aktionsdialog:** Tipp auf ein Konto öffnet nur die Aktionen, die dort möglich sind (Tagesvorschau, zu prüfende Buchungen, „Alle Buchungen“ als Geplant | Ist, Umsatz erfassen/vormerken, Kontostand/Kassensturz)
@@ -36,7 +40,7 @@ Das Grundprinzip: Plan und Ist getrennt führen; Geplantes ist reine Vorschau un
 
 ## So sieht es aus
 
-Alle Bilder zeigen die Demo-Datenbank aus dem Repo (erfundene Namen und Beträge, keine echten Daten).
+Alle Bilder zeigen Demo-Daten (erfundene Namen und Beträge, keine echten Daten).
 
 **Übersicht:** Kontostände, Prognose über 36 Monate und der Monatsblick mit Plan und Ist.
 
@@ -84,6 +88,10 @@ Alle Bilder zeigen die Demo-Datenbank aus dem Repo (erfundene Namen und Beträge
 
 [Screenshot 10-kredit.jpg]
 
+**Am Handy** (eigenes mobiles Dashboard): Übersicht, Erfassen, Prüfen, Wochenbudget, Tagesvorschau, Simulator und E&A:
+
+[Handy-Screenshots m1-uebersicht.png bis m7-einnahmen-ausgaben.png]
+
 ## Wichtig zur Bankanbindung
 
 Bitte vorher lesen, bevor ihr loslegt:
@@ -99,7 +107,7 @@ Das ist **eine Vorlage, kein fertiges Produkt**. Es ist aus meinem privaten Haus
 
 ## Wo gibt es das?
 
-GitHub: **[REPO-LINK EINFÜGEN]** – MIT-Lizenz, mit README, Architektur-Doku, Demo-Datenbank und Dashboard-YAML.
+GitHub: https://github.com/kuebi079/ha-finanzdashboard – MIT-Lizenz, mit README, Architektur-Doku, Skript für eine Demo-Datenbank und Dashboard-YAML.
 
 ## Was ich mir von euch wünsche
 
