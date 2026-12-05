@@ -13,7 +13,7 @@ Ideen sind willkommen.
 
 ## So sieht es aus
 
-Alle Bilder zeigen die Demo-Datenbank aus diesem Repo (erfundene Namen und Beträge).
+Alle Bilder zeigen Demo-Daten (erfundene Namen und Beträge).
 
 **Übersicht** – Kontostände, 36-Monats-Prognose, Monatsblick:
 
@@ -72,6 +72,16 @@ Auch am Handy nutzbar: In den Tabellen und in E&A bleibt die erste Spalte stehen
 ### Mobiles Dashboard (`finanzen-mobil`)
 
 Zusätzlich gibt es ein rein mobiles Dashboard für Handy und Tablet (`dashboard/finanzen-mobil.yaml`, URL `finanzen-mobil`) mit denselben Funktionen. Es ist einspaltig, die Reiter sind so gebaut, dass man nur nach oben und unten scrollt: Übersicht, Erfassen, Prüfen, Umsätze, Wochen, Tage und „Mehr“. Von „Mehr“ aus erreichst du Simulator, E&A, Tabellen, Kredit, Zahlungsdienste, Bank und Statistik als Unterseiten mit Zurück-Pfeil. Breite Tabellen (E&A, Tagesvorschau) bleiben breit und scrollen seitlich. Die Konto-Kacheln führen über `finanzen-mobil-nav.js` auf das mobile Dashboard statt auf das Desktop-Dashboard.
+
+<p>
+<img src="docs/screenshots/m1-uebersicht.png" width="240" alt="Übersicht am Handy" title="Übersicht">
+<img src="docs/screenshots/m2-erfassen.png" width="240" alt="Erfassen am Handy" title="Erfassen">
+<img src="docs/screenshots/m3-pruefen.png" width="240" alt="Prüfen am Handy" title="Prüfen">
+<img src="docs/screenshots/m4-wochenbudget.png" width="240" alt="Wochenbudget am Handy" title="Wochenbudget">
+<img src="docs/screenshots/m5-tagesvorschau.png" width="240" alt="Tagesvorschau am Handy" title="Tagesvorschau">
+<img src="docs/screenshots/m6-simulator.png" width="240" alt="Simulator am Handy" title="Simulator">
+<img src="docs/screenshots/m7-einnahmen-ausgaben.png" width="240" alt="Einnahmen und Ausgaben am Handy" title="Einnahmen und Ausgaben">
+</p>
 
 ### Schnittstelle für Handy und spätere App
 
