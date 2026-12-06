@@ -14,6 +14,9 @@ F_KATEGORIE = "input_select.finanzen_buchung_kategorie"
 F_TEXT = "input_text.finanzen_buchung_text"
 F_WIEDERHOLUNG = "input_select.finanzen_geplant_wiederholung"
 F_HERKUNFT = "input_select.finanzen_buchung_herkunft"
+F_ZAHLART = "input_select.finanzen_buchung_zahlart"      # Visa / Girocard / Keine Karte (Kleingeld Plus)
+SENSOR_TAGE = "sensor.finanzen_tage"
+KARTEN = ("visa", "girocard")
 
 
 @pyscript_compile
@@ -76,6 +79,32 @@ def _sensor():
         "berechnet": u["berechnet"]})
 
 
+def _vorschau():
+    """Tagesvorschau aller Konten aus sensor.finanzen_tage (für die 20-€-Grenze von Kleingeld Plus); None ohne Sensor."""
+    try:
+        if not state.exist(SENSOR_TAGE):
+            return None
+        konten = state.getattr(SENSOR_TAGE).get("konten")
+        return dict(konten) if konten else None
+    except Exception:
+        return None
+
+
+def _kleingeld(haupt_id, zahlart):
+    """Kartenzahlung (Visa/Girocard) auf dem Girokonto: Kleingeld-Plus-Vormerkung am selben Tag anlegen."""
+    if str(zahlart or "").strip().lower() not in KARTEN:
+        return None
+    try:
+        r = task.executor(gp.ausfuehren, DB, "kleingeld_anlegen", haupt_id, _vorschau())
+    except Exception as err:
+        log.error(f"Finanzen-Geplant: Kleingeld Plus für Eintrag {haupt_id} fehlgeschlagen: {err!r}")
+        return None
+    if r.get("kleingeld"):
+        _k("kategorisieren", r["kleingeld"]["id"])
+    log.info(f"Finanzen-Geplant: Kleingeld Plus zu Eintrag {haupt_id}: {r}")
+    return r
+
+
 def _wert(entity):
     v = state.get(entity)
     return None if v in (None, "unknown", "unavailable", "") else v
@@ -91,7 +120,8 @@ def finanzen_geplant_sensor(**kwargs):
 
 
 @service
-def finanzen_geplant_neu(datum=None, konto=None, betrag=None, text=None, art=None, wiederholung=None, kategorie=None):
+def finanzen_geplant_neu(datum=None, konto=None, betrag=None, text=None, art=None, wiederholung=None, kategorie=None,
+                         zahlart=None):
     """yaml
 name: Geplanten Umsatz vormerken
 description: Trägt einen geplanten oder vorgemerkten Umsatz für die Tagesvorschau ein (ohne Angaben aus der Eingabemaske).
@@ -103,6 +133,7 @@ fields:
   art: {description: "ausgabe oder einnahme", selector: {text: {}}}
   wiederholung: {description: "einmalig, monatlich, alle 3 Monate, halbjährlich oder jährlich", selector: {text: {}}}
   kategorie: {description: "Kategorie (leer = automatisch zuordnen)", selector: {text: {}}}
+  zahlart: {description: "Visa, Girocard oder Keine Karte; bei Karte auf dem Girokonto zusätzlich Kleingeld Plus vormerken", selector: {text: {}}}
 """
     datum = datum or _wert(F_DATUM)
     konto = konto or _wert(F_KONTO)
@@ -116,6 +147,8 @@ fields:
     neu = _g("anlegen", datum, konto, betrag, text, art, kategorie, wiederholung)
     if not kategorie:
         _k("kategorisieren", neu["id"])
+    if art != "einnahme":
+        _kleingeld(neu["id"], zahlart if zahlart is not None else _wert(F_ZAHLART))
     try:
         input_select.select_option(entity_id=F_WIEDERHOLUNG, option="einmalig")
     except Exception:

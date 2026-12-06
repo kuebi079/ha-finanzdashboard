@@ -36,6 +36,18 @@ WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 #   GEGENKONTO = {"rueckstellungen": "giro", "hauskonto": "gemeinschaft"}
 GEGENKONTO = {}
 
+# Kleingeld Plus (ING): Jede Kartenzahlung (Visa oder Girocard) vom Girokonto wird auf volle KLEINGELD_SCHRITT Euro
+# aufgerundet; die Differenz geht am Buchungstag der Kartenzahlung als eigene Überweisung „Kleingeld Plus - Sparen“
+# aufs Sparkonto. Glatte Beträge (z. B. 5,00 / 20,00) ergeben nichts. Liegt das Girokonto unter KLEINGELD_MINDESTSTAND,
+# pausiert Kleingeld Plus. Die Vormerkung gleicht nur gegen eine Kleingeld-Buchung ab und verfällt ohne Buchung.
+KLEINGELD_TEXT = "Kleingeld Plus - Sparen"
+KLEINGELD_STICHWORT = "kleingeldplus"         # Vergleichsform (_norm) der Gegenpartei der echten Buchung
+KLEINGELD_SCHRITT = 5
+KLEINGELD_MINDESTSTAND = 20.0
+KLEINGELD_KONTOTYPEN = ("giro",)
+KLEINGELD_VERFALL = 7                         # Tage nach dem Termin ohne Kleingeld-Buchung: Vormerkung entfällt
+ZAHLARTEN_KARTE = ("visa", "girocard")
+
 
 class GeplantFehler(ValueError):
     pass
@@ -48,6 +60,8 @@ def _tabelle(con):
         con.execute("ALTER TABLE geplant ADD COLUMN wiederholung INTEGER NOT NULL DEFAULT 0")
     if "empfaenger" not in spalten:
         con.execute("ALTER TABLE geplant ADD COLUMN empfaenger TEXT")
+    if "kleingeld_zu" not in spalten:          # Kleingeld-Plus-Vormerkung: Nummer der Kartenzahlung, zu der sie gehört
+        con.execute("ALTER TABLE geplant ADD COLUMN kleingeld_zu INTEGER")
 
 
 def _norm(text):
@@ -116,6 +130,7 @@ def vormerkbar(con, konto):
 def loeschen(con, id):
     _tabelle(con)
     con.execute("DELETE FROM geplant WHERE id=?", (int(id),))
+    con.execute("DELETE FROM geplant WHERE kleingeld_zu=?", (int(id),))   # zugehörige Kleingeld-Vormerkung mit
     con.commit()
     return {"id": int(id)}
 
@@ -127,8 +142,79 @@ def datum_aendern(con, id, datum):
     if not con.execute("SELECT 1 FROM geplant WHERE id=?", (int(id),)).fetchone():
         raise GeplantFehler(f"Eintrag {id} existiert nicht (mehr)")
     con.execute("UPDATE geplant SET datum=? WHERE id=?", (d.isoformat(), int(id)))
+    con.execute("UPDATE geplant SET datum=? WHERE kleingeld_zu=?", (d.isoformat(), int(id)))   # Kleingeld zieht mit
     con.commit()
     return {"id": int(id), "datum": d.isoformat()}
+
+
+def _ist_kleingeld(text):
+    return KLEINGELD_STICHWORT in _norm(text)
+
+
+def ist_karte(zahlart):
+    """True für Visa und Girocard (Groß-/Kleinschreibung egal), sonst False (keine Karte, leer, unbekannt)."""
+    return _norm(zahlart) in ZAHLARTEN_KARTE
+
+
+def kleingeld_betrag(betrag):
+    """Differenz zu den nächsten vollen KLEINGELD_SCHRITT Euro; glatte Beträge ergeben 0."""
+    cent = int(round(abs(float(betrag)) * 100))
+    return ((-cent) % (KLEINGELD_SCHRITT * 100)) / 100
+
+
+def kleingeld_moeglich(con, konto):
+    """True, wenn auf diesem Konto Kartenzahlungen Kleingeld Plus auslösen (Girokonto)."""
+    kid = _konto(con, konto)
+    r = con.execute("SELECT typ FROM konten WHERE id=?", (kid,)).fetchone()
+    return bool(r) and r["typ"] in KLEINGELD_KONTOTYPEN
+
+
+def kleingeld_saldo(tage, datum, betrag, heute=None):
+    """Voraussichtlicher Kontostand am Tag der Kartenzahlung nach dieser Zahlung. tage = Tagesvorschau des Kontos
+    (Liste mit d = Datum, s = Tagesendstand) von VOR dem Anlegen der Zahlung. Vergangene Tage zählen als heute
+    (vorgemerkte Einträge wirken heute), Tage hinter der Vorschau als ihr letzter Tag. None ohne Daten."""
+    heute = heute or dt.date.today()
+    ziel = max(_datum(datum), heute).isoformat()
+    stand = None
+    for t in tage or []:
+        try:
+            if t.get("d") and str(t["d"]) <= ziel and t.get("s") is not None:
+                stand = float(t["s"])
+        except (AttributeError, TypeError, ValueError):
+            continue
+    if stand is None:
+        return None
+    return round(stand - abs(float(betrag)), 2)
+
+
+def kleingeld_anlegen(con, haupt_id, vorschau=None, heute=None):
+    """Zur vorgemerkten Kartenzahlung haupt_id die Kleingeld-Plus-Vormerkung anlegen (gleiches Konto, gleicher Tag,
+    gleiche Wiederholung). vorschau = Tagesvorschau aller Konten ({konto_id: {tage: [...]}}) für die Prüfung des
+    Mindeststands; fehlt sie, wird ohne Prüfung angelegt. Rückgabe {kleingeld: {id, betrag, datum}|None, grund, saldo}."""
+    _tabelle(con)
+    g = con.execute("SELECT * FROM geplant WHERE id=?", (int(haupt_id),)).fetchone()
+    if not g:
+        raise GeplantFehler(f"Eintrag {haupt_id} existiert nicht (mehr)")
+    if g["betrag"] >= 0:
+        return {"kleingeld": None, "grund": "keine_ausgabe", "saldo": None}
+    if not kleingeld_moeglich(con, g["konto_id"]):
+        return {"kleingeld": None, "grund": "konto", "saldo": None}
+    rest = kleingeld_betrag(g["betrag"])
+    if rest < 0.005:
+        return {"kleingeld": None, "grund": "glatt", "saldo": None}
+    tage = None
+    if isinstance(vorschau, dict):
+        k = vorschau.get(g["konto_id"])
+        tage = k.get("tage") if isinstance(k, dict) else None
+    saldo = kleingeld_saldo(tage, g["datum"], g["betrag"], heute) if tage else None
+    if saldo is not None and saldo < KLEINGELD_MINDESTSTAND:
+        return {"kleingeld": None, "grund": "mindeststand", "saldo": saldo}
+    cur = con.execute(
+        """INSERT INTO geplant (konto_id, datum, betrag, text, kategorie_id, erstellt_am, wiederholung, kleingeld_zu)
+           VALUES (?,?,?,?,?,?,?,?)""",
+        (g["konto_id"], g["datum"], -rest, KLEINGELD_TEXT, None, _jetzt(), g["wiederholung"], g["id"]))
+    con.commit()
+    return {"kleingeld": {"id": cur.lastrowid, "betrag": -rest, "datum": g["datum"]}, "grund": None, "saldo": saldo}
 
 
 def empfaenger_setzen(con, id, empfaenger):
@@ -190,6 +276,9 @@ def abgleichen(con, heute=None):
                 """SELECT id, datum, betrag, gegenpartei FROM buchungen WHERE quelle='bank' AND konto_id=? AND datum BETWEEN ? AND ?
                    AND ABS(betrag-?)<=?""",
                 (konto, ab.isoformat(), bis.isoformat(), soll, toleranz)).fetchall() if b["id"] not in benutzt]
+        # Kleingeld Plus: die Vormerkung nur gegen eine Kleingeld-Buchung, alle anderen Einträge nie gegen eine
+        kg = _ist_kleingeld(g["text"])
+        kandidaten = [b for b in kandidaten if _ist_kleingeld(b["gegenpartei"]) == kg]
         if not kandidaten:
             return None
         return min(kandidaten, key=lambda b: (round(abs(b["betrag"] - soll), 2),
@@ -233,6 +322,11 @@ def abgleichen(con, heute=None):
             while (heute - neu).days > schwelle:
                 neu = _plus_monate(neu, g["wiederholung"], d.day)
             con.execute("UPDATE geplant SET datum=? WHERE id=?", (neu.isoformat(), g["id"]))
+    for g in plaene:                                   # Kleingeld Plus ohne Buchung (z. B. pausiert unter 20 €): verfällt
+        if g["id"] not in erledigt and not g["wiederholung"] and _ist_kleingeld(g["text"]) \
+                and (heute - _datum(g["datum"])).days > KLEINGELD_VERFALL:
+            con.execute("DELETE FROM geplant WHERE id=?", (g["id"],))
+            entfernt.append(g["text"])
     con.commit()
     return {"entfernt": entfernt}
 

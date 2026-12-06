@@ -253,6 +253,15 @@ views:
         row:
           entity: input_select.finanzen_buchung_herkunft
           name: Herkunft (Girokonto = Abhebung wird vorgemerkt)
+      - type: conditional
+        conditions:
+        - entity: input_select.finanzen_buchung_konto
+          state: Girokonto
+        - entity: input_select.finanzen_buchung_art
+          state: Ausgabe
+        row:
+          entity: input_select.finanzen_buchung_zahlart
+          name: Zahlart (Karte = Kleingeld Plus wird vorgemerkt)
       - entity: input_datetime.finanzen_buchung_datum
         name: Datum
       - entity: input_number.finanzen_buchung_betrag

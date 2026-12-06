@@ -332,6 +332,13 @@ input_select:
     options:
       - "Girokonto"
       - "Extern"
+  finanzen_buchung_zahlart:
+    name: Finanzen Buchung Zahlart
+    icon: mdi:credit-card-outline
+    options:
+      - "Keine Karte"
+      - "Visa"
+      - "Girocard"
   finanzen_buchung_konto:
     name: Finanzen Buchung Konto
     icon: mdi:bank

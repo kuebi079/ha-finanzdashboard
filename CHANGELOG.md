@@ -1,5 +1,15 @@
 # Änderungen
 
+## Dezember 2026 (Kleingeld Plus bei Kartenzahlung)
+
+- **Zahlart beim Erfassen:** Im Reiter Erfassen erscheint bei Konto Girokonto und Art Ausgabe die Zeile **Zahlart** (`Keine Karte` / `Visa` / `Girocard`). Die Wahl bleibt stehen.
+- **Aufrundung wird mit vorgemerkt:** Bei einer Kartenzahlung wird am selben Tag eine zweite Vormerkung „Kleingeld Plus - Sparen“ über die Differenz zu den nächsten vollen 5 € angelegt (12,34 € ergibt 2,66 €, glatte 5er ergeben nichts). Sie gleicht nur gegen eine echte Kleingeld-Buchung ab und verschwindet damit; das Sparkonto steigt erst mit der echten Buchung. Löschen oder Datum ändern der Kartenzahlung nimmt die Aufrundung mit.
+- **Unter 20 €:** Liegt der voraussichtliche Girokonto-Stand am Tag der Zahlung (aus der Tagesvorschau) danach unter 20 €, wird keine Aufrundung vorgemerkt. Geprüft wird beim Anlegen. Eine Aufrundung ohne Buchung verfällt 7 Tage nach ihrem Termin.
+- **Anpassen** (oben in `finanzen/finanzen_geplant.py`): `KLEINGELD_TEXT`, `KLEINGELD_STICHWORT`, `KLEINGELD_SCHRITT`, `KLEINGELD_MINDESTSTAND`, `KLEINGELD_VERFALL`.
+- Tests: `tests/test_kleingeld.py`.
+
+**Beim Update beachten:** Vorher Datenbank sichern. `finanzen/finanzen_geplant.py` nach `/config/finanzen/`, `pyscript/finanzen_geplant.py` (die andere Datei gleichen Namens) nach `/config/pyscript/`, Helfer `input_select.finanzen_buchung_zahlart` aus `packages/finanzen_helpers.yaml` übernehmen (Helfer neu laden), `pyscript.reload` mit `global_ctx: "*"`, die bedingte Zeile „Zahlart“ im Reiter Erfassen ergänzen oder Dashboards neu einfügen. Die neue Spalte `kleingeld_zu` legt der Dienst selbst an.
+
 ## Dezember 2026 (Simulator: Budgets aus E&A und Regler „Alltagsausgaben“)
 
 - **Budgets gehen vom Girokonto ab:** Die Kontostand-Simulation zieht die noch nicht verplanten variablen E&A-Budgets wöchentlich vom Girokonto ab (im laufenden Monat Plan minus Ist). Was schon geplant oder vorgemerkt ist, zählt nicht doppelt. Bisher wuchs das Girokonto in der Simulation, weil Alltagsausgaben fehlten.

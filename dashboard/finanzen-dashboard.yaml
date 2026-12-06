@@ -470,7 +470,8 @@ views:
       content: 'Eine Maske für alles. **Girokonto und Gemeinschaftskonto** (sowie Extra-Konten mit Gegenkonto): Der Eintrag wird vorgemerkt, zählt
         sofort im Stand der Tagesvorschau und verschwindet von selbst, sobald der Bankumsatz da ist. **Bargeld und Karten** ohne Bankanbindung:
         Der Eintrag wird direkt gebucht. Eine Wiederholung gibt es nur bei vorgemerkten Konten. Kategorie leer lassen = automatisch. **Bargeld-Einnahme
-        mit Herkunft Girokonto:** wird als Umbuchung gebucht, die Abhebung 2 Werktage später auf dem Girokonto vorgemerkt.'
+        mit Herkunft Girokonto:** wird als Umbuchung gebucht, die Abhebung 2 Werktage später auf dem Girokonto vorgemerkt. **Girokonto-Ausgabe
+        mit Karte (Visa/Girocard):** zusätzlich wird am selben Tag Kleingeld Plus (Aufrundung auf volle 5 €) vorgemerkt.'
     - type: entities
       state_color: false
       entities:
@@ -487,6 +488,15 @@ views:
         row:
           entity: input_select.finanzen_buchung_herkunft
           name: Herkunft (Girokonto = Abhebung wird vorgemerkt)
+      - type: conditional
+        conditions:
+        - entity: input_select.finanzen_buchung_konto
+          state: Girokonto
+        - entity: input_select.finanzen_buchung_art
+          state: Ausgabe
+        row:
+          entity: input_select.finanzen_buchung_zahlart
+          name: Zahlart (Karte = Kleingeld Plus wird vorgemerkt)
       - entity: input_datetime.finanzen_buchung_datum
         name: Datum
       - entity: input_number.finanzen_buchung_betrag
