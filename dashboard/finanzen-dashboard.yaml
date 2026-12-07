@@ -692,7 +692,8 @@ views:
       text_only: true
       content: Plan = Monatsplan / 4,33. Das Ist ist aus den Buchungen vorbefüllt (Bargeld und Karte ohne Bankanbindung fehlen dort) und lässt
         sich überschreiben; leeres Feld = zurück auf die Buchungen. Was in einer abgeschlossenen Woche übrig bleibt oder fehlt, verteilt sich
-        gleichmäßig auf die restlichen Wochen des Monats (eine Woche gehört zu dem Monat, in dem ihr Montag liegt).
+        gleichmäßig auf die restlichen Wochen des Monats (eine Woche gehört zu dem Monat, in dem ihr Montag liegt). Die Monatsübersicht
+        zählt dagegen tagesgenau wie E&A: Wochen über die Monatsgrenze gehen nur mit ihren Tagen im Monat ein.
     - type: custom:finanzen-grid-card
       entity: sensor.finanzen_wochen
       pages: seiten

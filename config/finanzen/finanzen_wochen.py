@@ -4,6 +4,7 @@ Ablage in HA: /config/finanzen/finanzen_wochen.py
 Wochenplan = Monatsplan / 4,33 (fester Faktor). Eine Woche gehört zu dem Monat, in dem ihr Montag liegt.
 Nicht verbrauchtes (oder überzogenes) Budget abgeschlossener Wochen wird gleichmäßig auf die restlichen
 Wochen desselben Monats verteilt. Ist je Kategorie = eigener Eintrag, sonst die Summe der Buchungen (Mo-So).
+Die Monatsübersicht rechnet dagegen tagesgenau im Kalendermonat (wie E&A), Wochen über die Monatsgrenze anteilig.
 """
 import datetime as dt
 import importlib.util
@@ -136,18 +137,37 @@ def _woche(con, montag, heute, kats, cache, start):
         "zeilen": zeilen, "summe": summe}
 
 
+def _buchungen_zeitraum(con, von, bis):
+    """Ist je variabler Kategorie zwischen von und bis (inklusive), gerechnet wie E&A."""
+    return {r["kategorie_id"]: round(-(r["s"] or 0.0), 2) for r in con.execute(
+        """SELECT b.kategorie_id, SUM(b.betrag) s FROM buchungen b JOIN konten k ON k.id=b.konto_id
+           JOIN kategorien c ON c.id=b.kategorie_id
+           WHERE b.datum BETWEEN ? AND ? AND c.gruppe='variabel' AND k.typ NOT IN ('bargeld','karte')
+           GROUP BY b.kategorie_id""", (von.isoformat(), bis.isoformat()))}
+
+
 def monat_uebersicht(con, heute, kats, cache):
-    """Monatsbudget gegen Wochen-Ist (Wochen, deren Montag im laufenden Monat liegt und die begonnen haben)."""
-    montage = [m for m in _monats_montage(_montag(heute)) if m <= heute]
-    plan = _basis(con, _montag(heute), cache)
-    ist = {}
-    for m in montage:
-        for kid, v in {**_buchungen_woche(con, m), **_overrides(con, m)}.items():
-            ist[kid] = ist.get(kid, 0.0) + v
+    """Monatsbudget gegen Ist des Kalendermonats (tagesgenau wie E&A).
+
+    Wochen über die Monatsgrenze zählen nur mit ihren Tagen im Monat. Ein eigener Wochen-Eintrag
+    ersetzt die Buchungen seiner Woche; seine Abweichung zu den Buchungen geht anteilig nach Tagen ein."""
+    erster = heute.replace(day=1)
+    letzter = (erster + dt.timedelta(days=32)).replace(day=1) - dt.timedelta(days=1)
+    plan, _ = _kern_modul().plan_monat(con, heute.year, heute.month)
+    ist = dict(_buchungen_zeitraum(con, erster, letzter))
+    m = _montag(erster)
+    while m <= min(letzter, heute):
+        ov = _overrides(con, m)
+        if ov:
+            bu = _buchungen_woche(con, m)
+            tage = (min(m + dt.timedelta(days=6), letzter) - max(m, erster)).days + 1
+            for kid, wert in ov.items():
+                ist[kid] = ist.get(kid, 0.0) + (wert - bu.get(kid, 0.0)) * tage / 7
+        m += dt.timedelta(days=7)
     zeilen = []
     for k in kats:
         p, i = plan.get(k["id"]) or 0.0, ist.get(k["id"], 0.0)
-        if not p and not i:
+        if not p:   # ohne Planwert (z. B. Geschenke) nicht in der Monatsübersicht
             continue
         zeilen.append({"name": k["name"], "plan": round(p, 2), "ist": round(i, 2), "rest": round(p - i, 2)})
     return {"titel": f"{_kern_modul()._MONATSNAMEN[heute.month - 1]} {heute.year}",

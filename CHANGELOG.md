@@ -1,5 +1,15 @@
 # Änderungen
 
+## Dezember 2026 (Wochen: Monatsübersicht variabel tagesgenau)
+
+- **Ist im laufenden Monat:** Die „Monatsübersicht variabel“ im Reiter Wochen zählt das Ist jetzt tagesgenau im Kalendermonat, genau wie E&A. Bisher zählten nur Wochen, deren Montag im Monat liegt; Anfang Dezember stand das Ist deshalb auf 0, obwohl KW 49 (30.11.–06.12.) schon Buchungen hatte. Wochen über die Monatsgrenze gehen jetzt nur mit ihren Tagen im Monat ein.
+- **Eigene Wochen-Einträge:** Ein überschriebenes Wochen-Ist geht mit seiner Abweichung zu den Buchungen anteilig nach Tagen in den Monat ein.
+- **Ohne Planwert ausgeblendet:** Kategorien ohne Planwert im Monat (z. B. Geschenke) erscheinen nicht mehr in der Monatsübersicht. Im Wochenraster bleiben sie sichtbar.
+- Wochenbudget und Übertrag (Woche gehört zum Monat ihres Montags) bleiben unverändert.
+- Tests: `tests/test_wochen.py`.
+
+**Beim Update beachten:** Vorher Datenbank sichern. `finanzen/finanzen_wochen.py` nach `/config/finanzen/`, `pyscript.reload` mit `global_ctx: "*"`, danach `pyscript.finanzen_wochen_aktualisieren`. Optional den Erklärtext im Reiter Wochen aus `dashboard/finanzen-dashboard.yaml` übernehmen.
+
 ## Dezember 2026 (Kleingeld Plus bei Kartenzahlung)
 
 - **Zahlart beim Erfassen:** Im Reiter Erfassen erscheint bei Konto Girokonto und Art Ausgabe die Zeile **Zahlart** (`Keine Karte` / `Visa` / `Girocard`). Die Wahl bleibt stehen.
