@@ -1,5 +1,14 @@
 # Änderungen
 
+## Dezember 2026 (Taschengeld nicht doppelt im Plan)
+
+- **Taschengeld zählt nicht mehr im Plan:** Positionen der Art „faktor“ (Taschengeld je Sonntag) in Summen-Tabellen wie „Weitere Ausgaben“ bleiben sichtbar, zählen aber nicht mehr in „Ergebnis“ und „Plan in E&A“. Das Taschengeld wird bar gezahlt und steckt schon im Bargeld-Budget (Kategorie Bargeld); bisher stand es im Plan doppelt, einmal bei den Fixkosten und einmal im Bargeld. Fixkosten, frei verfügbar, Wochenbudget und Simulator waren dadurch zu knapp gerechnet.
+- Die Ergebniszeile unter der Position heißt jetzt „= Taschengeld (Faktor × Sonntage), bar – nicht im Plan“. Das Planspiel rechnet nach derselben Regel.
+- Wie immer wirkt die Änderung erst ab dem Folgemonat; vergangene Monate und der laufende bleiben im Plan unverändert.
+- **Anpassen** (oben in `finanzen/finanzen_fach.py`): `FAKTOR_IM_PLAN = True`, wenn das Taschengeld überwiesen wird und in den Plan der Tabelle gehört.
+
+**Beim Update beachten:** Vorher Datenbank sichern. `finanzen/finanzen_fach.py` und `finanzen/finanzen_planspiel.py` nach `/config/finanzen/`, `pyscript.reload` mit `global_ctx: "*"`, danach `pyscript.finanzen_fach_einrichten` (rechnet den Plan der Folgemonate neu).
+
 ## Dezember 2026 (Wochen: Monatsübersicht variabel tagesgenau)
 
 - **Ist im laufenden Monat:** Die „Monatsübersicht variabel“ im Reiter Wochen zählt das Ist jetzt tagesgenau im Kalendermonat, genau wie E&A. Bisher zählten nur Wochen, deren Montag im Monat liegt; Anfang Dezember stand das Ist deshalb auf 0, obwohl KW 49 (30.11.–06.12.) schon Buchungen hatte. Wochen über die Monatsgrenze gehen jetzt nur mit ihren Tagen im Monat ein.

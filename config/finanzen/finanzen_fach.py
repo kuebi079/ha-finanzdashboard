@@ -11,6 +11,8 @@ Arten von Tabellen:
                 Plan in E&A = Einzahlung; Differenz und Saldo zeigen, ob die Einzahlungen die Kosten decken.
   summe         Beträge je Position und Monat; Plan in E&A = Summe der Positionen.
                 Positionen der Art "faktor" (Taschengeld) gelten je Sonntag: Betrag = Faktor x Anzahl Sonntage.
+                Sie zählen nicht im Ergebnis / Plan in E&A (FAKTOR_IM_PLAN): Das Taschengeld wird bar gezahlt und
+                steckt schon im Bargeld-Budget (Kategorie Bargeld); sonst wäre es im Plan doppelt.
 Änderungen wirken nur auf Monate NACH dem aktuellen Monat; Monate bis einschließlich heute bleiben im
 Plan unverändert (Excel: "Durchschnitt alt").  Von Hand korrigierte Planwerte (quelle=manuell) bleiben unberührt.
 
@@ -51,6 +53,16 @@ CREATE TABLE IF NOT EXISTS fach_avg (
 
 # Position ist im Jahr ? sichtbar: aktiv und (kein Ende oder Ende nicht vor dem Jahr)
 SICHTBAR = "aktiv=1 AND (bis_jahr IS NULL OR bis_jahr >= ?)"
+
+# Faktor-Positionen (Taschengeld je Sonntag) im Ergebnis / Plan in E&A mitzählen?  False: Das Taschengeld wird bar
+# gezahlt und ist schon im Bargeld-Budget enthalten; die Position bleibt sichtbar, zählt aber nicht in den Plan.
+# True: Taschengeld wird überwiesen und gehört in den Plan der Tabelle.
+FAKTOR_IM_PLAN = False
+
+
+def im_plan(z):
+    """Zählt die Position (Dict mit "art") im Ergebnis / Plan in E&A?"""
+    return FAKTOR_IM_PLAN or z["art"] != "faktor"
 
 
 def _jetzt():
@@ -161,7 +173,7 @@ def berechnen(con, tid, jahr):
             lauf = round(lauf + d, 2)
             saldo.append(lauf)
     else:
-        ergebnis = [round(sum(z["eff"][m] for z in out), 2) for m in range(12)]
+        ergebnis = [round(sum(z["eff"][m] for z in out if im_plan(z)), 2) for m in range(12)]
     return {"tabelle": t, "zeilen": out, "ergebnis": ergebnis, "diff": diff, "saldo": saldo,
             "summen": [round(sum(z["eff"][m] for z in out), 2) for m in range(12)]}
 
@@ -445,14 +457,17 @@ def uebersicht(con, heute=None):
                             row["_q"][f"m{m}"], row["_t"][f"m{m}"] = st
                 zeilen.append(row)
                 if z["art"] == "faktor":
-                    r2 = {"name": "   = Taschengeld (Faktor × Sonntage)", "summe": z["summe"], "_cls": "muted"}
+                    r2 = {"name": "   = Taschengeld (Faktor × Sonntage)" + ("" if im_plan(z) else ", bar – nicht im Plan"),
+                          "summe": z["summe"], "_cls": "muted"}
                     for m in range(12):
                         r2[f"m{m + 1}"] = z["eff"][m]
                     zeilen.append(r2)
             plan = _plan(con, t["kategorie_id"], jahr)
-            summe = {"name": "Summe" if avg_typ else "Ergebnis", "summe": round(sum(b["summen"]), 2)}
+            # Ergebniszeile: bei Summen-Tabellen das Ergebnis, das in den Plan geht (ohne bar gezahltes Taschengeld)
+            zsum = b["summen"] if avg_typ or bilanz else b["ergebnis"]
+            summe = {"name": "Summe" if avg_typ else "Ergebnis", "summe": round(sum(zsum), 2)}
             for m in range(12):
-                summe[f"m{m + 1}"] = b["summen"][m]
+                summe[f"m{m + 1}"] = zsum[m]
             if avg_typ:
                 summe["avg"] = b["ergebnis"][0]
             if bilanz:
@@ -489,7 +504,9 @@ def uebersicht(con, heute=None):
                                "Zahlung über das Gemeinschaftskonto: keine automatische Erkennung. " if ohne_bank else
                                "Grün = Zahlung in den Bankumsätzen erkannt, gelb = fällig, aber noch nicht gefunden. "))
             else:
-                hinweis = "Beträge je Monat; Taschengeld = Faktor × Sonntage des Monats. "
+                hinweis = "Beträge je Monat; Taschengeld = Faktor × Sonntage des Monats" + (
+                    ". " if FAKTOR_IM_PLAN else
+                    " (wird bar gezahlt und steckt im Bargeld-Budget, zählt daher nicht im Ergebnis und im Plan). ")
             hinweis += ("Änderungen wirken ab dem Folgemonat; die grauen Monate (bis heute) bleiben im Plan unverändert.")
             if tid in FORTSCHREIBEN:
                 hinweis += " Regel: Der letzte Betrag des Vorjahres gilt im Folgejahr; Aktualisierung Ende Januar / Anfang Februar."

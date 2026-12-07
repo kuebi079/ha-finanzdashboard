@@ -272,7 +272,8 @@ def _ergebnis(fach, t, zeilen, werte, avg, jahr):
         return [round(sum(z["avg"] for z in out), 2)] * 12
     if t["typ"] == "bilanz":
         return [round(sum(z["eff"][m] for z in out if z["art"] == "einzahlung"), 2) for m in range(12)]
-    return [round(sum(z["eff"][m] for z in out), 2) for m in range(12)]
+    im_plan = getattr(fach, "im_plan", lambda z: True)   # Faktor-Positionen (Taschengeld) zählen ggf. nicht im Plan
+    return [round(sum(z["eff"][m] for z in out if im_plan(z)), 2) for m in range(12)]
 
 
 def _anwenden_fach(eintraege, jahr, zeilen, werte, avg):
