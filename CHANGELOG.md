@@ -1,5 +1,17 @@
 # Änderungen
 
+## Dezember 2026 (Statistik: Ausblick mit vorgemerkten und geplanten Umsätzen)
+
+- **Schalter „inkl. vorgemerkt & geplant (Ausblick)“** in der Statistikkarte (Standard aus). Die Ist-Kennzahlen (Summe, Ø, laufendes Jahr, 12 Monate) bleiben reine Bankbuchungen; Vormerkungen mischen sich nie hinein.
+- **Block „Ausblick“** unter dem Ergebnis: *Vorgemerkt, noch nicht gebucht* (Datum bis heute), *Geplant* (ab morgen bis zum Bis-Datum, wenn es in der Zukunft liegt, sonst bis Jahresende) und *Laufendes Jahr hochgerechnet* (Ist seit 01.01. + vorgemerkt + geplant bis 31.12.).
+- **Einzelumsätze:** Vorgemerkte und geplante Einträge stehen blau abgesetzt oben, mit Marke „vorgemerkt“ bzw. „geplant“. Vormerkungen, die seit mehr als 7 Tagen offen sind, tragen den Hinweis „evtl. veraltet“.
+- **Zuordnung:** Wiederkehrende Einträge werden in einzelne Termine aufgeteilt. Ein Stichwort sucht im Text und im Empfänger-Stichwort der Vormerkung; eine exakt gewählte Gegenpartei greift nur bei gleichem Text, weil Vormerkungen keine Bank-Gegenpartei haben. Kleingeld-Plus-Vormerkungen und Umbuchungen zählen nicht. Doppelt gezählt wird nichts: Der Abgleich löscht die Vormerkung, sobald die echte Buchung da ist.
+- Eine gespeicherte Statistik merkt sich den Schalter. Dienste unverändert (`regel.planung`; Antwort von `finanzen_stat_berechnen` mit `ausblick`, von `finanzen_stat_umsaetze` mit `plan`).
+- **Statistik: Buchungen ohne Gegenpartei:** Die ING bucht Zins und Dividende ohne Gegenpartei. Solche Buchungen erscheinen jetzt als „(ohne Gegenpartei)“, wenn man per Stichwort im Verwendungszweck sucht (Schalter „auch im Verwendungszweck suchen“). Gegenpartei-Liste und Händler-Vorschläge bleiben unverändert.
+- Tests: `tests/test_statistik.py`.
+
+**Beim Update beachten:** Vorher Datenbank sichern. `finanzen/finanzen_statistik.py` nach `/config/finanzen/`, `www/finanzen-statistik-card.js` nach `/config/www/` (Version der Ressource hochzählen, Seite hart neu laden). Kein Neustart nötig, das Modul wird je Aufruf neu geladen.
+
 ## Dezember 2026 (Taschengeld nicht doppelt im Plan)
 
 - **Taschengeld zählt nicht mehr im Plan:** Positionen der Art „faktor“ (Taschengeld je Sonntag) in Summen-Tabellen wie „Weitere Ausgaben“ bleiben sichtbar, zählen aber nicht mehr in „Ergebnis“ und „Plan in E&A“. Das Taschengeld wird bar gezahlt und steckt schon im Bargeld-Budget (Kategorie Bargeld); bisher stand es im Plan doppelt, einmal bei den Fixkosten und einmal im Bargeld. Fixkosten, frei verfügbar, Wochenbudget und Simulator waren dadurch zu knapp gerechnet.

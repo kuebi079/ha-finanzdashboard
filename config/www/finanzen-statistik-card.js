@@ -12,7 +12,7 @@ const EUR = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR",
 const eur = (n) => EUR.format(Number(n || 0));
 const de = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "");
 const BESTELLLINK = (nr) => `https://www.amazon.de/your-orders/order-details?orderID=${encodeURIComponent(nr)}&ref=ppx_yo2ov_dt_b_fed_order_details`;
-const LEER = () => ({ gegenparteien: [], stichwoerter: [], ausschluesse: [], verwendungszweck: false, konten: [] });
+const LEER = () => ({ gegenparteien: [], stichwoerter: [], ausschluesse: [], verwendungszweck: false, konten: [], planung: false });
 
 class FinanzenStatistikCard extends HTMLElement {
   constructor() {
@@ -162,6 +162,12 @@ class FinanzenStatistikCard extends HTMLElement {
       .u .text { min-width:0; overflow-wrap:anywhere }
       .luecke { margin-top:4px; color:var(--warning-color,#b26a00) }
       .hinweis.fehler, .fehler { color:var(--error-color,#c62828) }
+      .ausblick { margin-top:12px; padding:10px 12px; border-radius:10px; border:1px dashed var(--info-color,#0288d1); background:rgba(2,136,209,.06) }
+      .ausblick .titel { font-weight:600; color:var(--info-color,#0288d1) }
+      .u.plan { border-left:3px solid var(--info-color,#0288d1); padding-left:6px; background:rgba(2,136,209,.06) }
+      .u.plan .betrag, .u.plan b { font-style:italic }
+      .marke { display:inline-block; padding:0 6px; border-radius:8px; font-size:12px; color:#fff; background:var(--info-color,#0288d1) }
+      .marke.alt { background:var(--warning-color,#b26a00) }
       .badge { display:inline-block; padding:2px 8px; border-radius:10px; background:var(--primary-color); color:var(--text-primary-color,#fff); font-size:12px; margin-left:6px }
     </style>
     <ha-card>
@@ -202,6 +208,8 @@ class FinanzenStatistikCard extends HTMLElement {
             <label class="feld">Bis<input type="date" id="bis"></label>
           </div>
           <div class="klein" style="margin-top:4px">Leer: von der ersten Buchung der Auswahl bis heute.</div>
+          <label class="schalter"><input type="checkbox" id="planung"> inkl. vorgemerkt &amp; geplant (Ausblick)</label>
+          <div class="klein">Zählt nicht in Summe und Ø, sondern erscheint getrennt als „Ausblick“ – bis zum Bis-Datum, wenn es in der Zukunft liegt, sonst bis Jahresende.</div>
         </div>
         <div class="rechts-spalte">
           <h3 style="margin-top:0">Ergebnis</h3>
@@ -221,6 +229,7 @@ class FinanzenStatistikCard extends HTMLElement {
     $("stichwortPlus").addEventListener("click", () => this._stichwortPlus());
     $("kombi").addEventListener("change", (e) => { this._kombi = e.target.checked; });
     $("zweck").addEventListener("change", (e) => { this._regel.verwendungszweck = e.target.checked; this._aktualisieren(); });
+    $("planung").addEventListener("change", (e) => { this._regel.planung = e.target.checked; this._aktualisieren(); });
     $("von").addEventListener("change", (e) => { this._von = e.target.value; this._aktualisieren(); });
     $("bis").addEventListener("change", (e) => { this._bis = e.target.value; this._aktualisieren(); });
     $("liste").addEventListener("change", (e) => this._ladenName(e.target.value));
@@ -371,6 +380,7 @@ class FinanzenStatistikCard extends HTMLElement {
     r.getElementById("von").value = this._von;
     r.getElementById("bis").value = this._bis;
     r.getElementById("zweck").checked = !!this._regel.verwendungszweck;
+    r.getElementById("planung").checked = !!this._regel.planung;
     this._zeichneListe(); this._zeichneKonten(); this._zeichneChips(); this._vorschlagLaden(r.getElementById("suche").value.trim());
   }
 
@@ -426,7 +436,8 @@ class FinanzenStatistikCard extends HTMLElement {
   _zeichneUmsaetze() {
     const el = this.shadowRoot.getElementById("umsaetze");
     const u = this._umsaetze;
-    if (!u || !u.zeilen || !u.zeilen.length) { el.innerHTML = ""; return; }
+    const plan = (u && u.plan) || [];
+    if (!u || ((!u.zeilen || !u.zeilen.length) && !plan.length)) { el.innerHTML = ""; return; }
     // Standard: auf breiter Karte (Desktop) ausgeklappt, schmal (Handy) eingeklappt; Wahl des Nutzers bleibt erhalten.
     const offen = this._listeOffen !== undefined ? this._listeOffen : this.getBoundingClientRect().width >= 700;
     const zeilen = u.zeilen.map((z) => `<div class="u"><div>${de(z.datum)}</div><div class="betrag">${eur(z.betrag)}</div>` +
@@ -435,8 +446,11 @@ class FinanzenStatistikCard extends HTMLElement {
       (z.verwendungszweck ? `<br><span class="klein">${ESC(z.verwendungszweck)}</span>` : "") +
       (z.notiz ? `<br><span class="notiz">📝 ${ESC(z.notiz)}</span>` : "") +
       `<br><span class="klein">${ESC(z.konto)}</span></div></div>`).join("");
+    const planZeilen = plan.map((z) => `<div class="u plan"><div>${de(z.datum)}</div><div class="betrag">${eur(z.betrag)}</div>` +
+      `<div class="text"><b>${ESC(z.gegenpartei)}</b><br><span class="marke${z.alt ? " alt" : ""}">${z.status}${z.alt ? " · evtl. veraltet" : ""}</span>` +
+      ` <span class="klein">${ESC(z.konto)}</span></div></div>`).join("");
     const mehr = u.anzahl > u.angezeigt ? `<div class="klein">Es werden die neuesten ${u.angezeigt} von ${u.anzahl} Umsätzen angezeigt.</div>` : "";
-    el.innerHTML = `<details class="ums"${offen ? " open" : ""}><summary>Einzelumsätze (${u.anzahl})</summary>${zeilen}${mehr}</details>`;
+    el.innerHTML = `<details class="ums"${offen ? " open" : ""}><summary>Einzelumsätze (${u.anzahl}${plan.length ? ` + ${plan.length} vorgemerkt/geplant` : ""})</summary>${planZeilen}${zeilen}${mehr}</details>`;
     el.querySelector("details").addEventListener("toggle", (ev) => { this._listeOffen = ev.target.open; });
   }
 
@@ -459,7 +473,19 @@ class FinanzenStatistikCard extends HTMLElement {
       <div class="gross">${eur(z.summe)}</div>
       <table>${zeile("Buchungen", z.anzahl)}${zeile("Ø pro Woche", eur(z.avg_woche))}${zeile("Ø pro Monat", eur(z.avg_monat))}
         ${zeile("Ø pro Quartal", eur(z.avg_quartal))}${zeile("Ø pro Jahr", eur(z.avg_jahr))}</table>${luecke("zeitraum")}
-      <div class="zwei">${block("Laufendes Jahr", j, "jahr_laufend")}${block("Letzte 12 Monate (rollierend)", m, "rollierend_12m")}</div>`;
+      <div class="zwei">${block("Laufendes Jahr", j, "jahr_laufend")}${block("Letzte 12 Monate (rollierend)", m, "rollierend_12m")}</div>${this._ausblickHtml(e.ausblick, zeile)}`;
+  }
+
+  _ausblickHtml(a, zeile) {
+    if (!a) return "";
+    const v = a.vorgemerkt, g = a.geplant, j = a.jahr;
+    const alt = v.alt ? `<div class="klein luecke">${v.alt} Vormerkung${v.alt > 1 ? "en" : ""} älter als 7 Tage – evtl. veraltet, bitte in „Geplant & vorgemerkt“ prüfen.</div>` : "";
+    return `<div class="ausblick"><div class="titel">Ausblick (nicht in Summe und Ø oben)</div>
+      <table>${zeile(`Vorgemerkt, noch nicht gebucht (${v.anzahl})`, eur(v.summe))}
+        ${zeile(`Geplant ${de(g.von)} – ${de(g.bis)} (${g.anzahl})`, eur(g.summe))}</table>${alt}
+      <div class="klein" style="margin-top:8px">Laufendes Jahr hochgerechnet bis ${de(j.bis)}</div>
+      <div class="gross">${eur(j.summe)}</div>
+      <div class="klein">Ist ${eur(j.ist)} + vorgemerkt/geplant ${eur(j.plan)}</div></div>`;
   }
 }
 

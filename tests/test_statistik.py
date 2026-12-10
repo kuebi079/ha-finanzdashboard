@@ -606,3 +606,102 @@ def test_haendler_limit_und_freigabe(con):
         buche(con, "2026-11-02", -1.0, f"Laden {i}")
     assert len(fs.haendler(con, limit=3, heute=D(2026, 11, 23))) == 3
     assert "haendler" in fs.ERLAUBT
+
+
+# --------------------------------------------------------------------------- Ohne Gegenpartei (ING Zins/Dividende)
+def test_ohne_gegenpartei_nur_per_stichwort_im_verwendungszweck(con):
+    buche(con, "2026-11-02", 5.43, None, zweck="Zins/Dividende ISIN XX0000000001")
+    buche(con, "2026-11-03", 5.42, "", zweck="Zins/Dividende ISIN XX0000000002")
+    buche(con, "2026-11-04", -4.0, "Bäcker A", zweck="Brötchen")
+    assert fs.auswahl(con, regel(stichwoerter=["dividende"])) == []                      # ohne Schalter nichts
+    rows = fs.auswahl(con, regel(stichwoerter=["dividende"], verwendungszweck=True))
+    assert [r["gegenpartei"] for r in rows] == [fs.OHNE_GEGENPARTEI] * 2
+    assert sum(r["betrag"] for r in rows) == pytest.approx(10.85)
+    assert fs.OHNE_GEGENPARTEI not in [g["name"] for g in fs.gegenparteien(con)]         # nicht in der Gegenpartei-Liste
+    assert fs.auswahl(con, regel(stichwoerter=["dividende"], verwendungszweck=True, ausschluesse=[fs.OHNE_GEGENPARTEI])) == []
+
+
+# --------------------------------------------------------------------------- Ausblick (vorgemerkt & geplant)
+import finanzen_geplant as fg  # noqa: E402
+
+HEUTE_AB = D(2026, 12, 10)
+
+
+def plane(con, datum, betrag, text, wiederholung="einmalig", kategorie=None, konto="giro"):
+    fg._tabelle(con)
+    return fg.anlegen(con, datum, konto, abs(betrag), text, "ausgabe", kategorie, wiederholung)["id"]
+
+
+def test_ausblick_nur_mit_schalter_und_ist_unveraendert(con):
+    buche(con, "2026-12-01", -5.0, "Bäcker A")
+    plane(con, "2026-12-08", -10.0, "Bäcker Muster")
+    ohne = fs.berechne(con, regel(stichwoerter=["bäcker"]), heute=HEUTE_AB)
+    mit = fs.berechne(con, regel(stichwoerter=["bäcker"], planung=True), heute=HEUTE_AB)
+    assert ohne["ausblick"] is None and mit["ausblick"] is not None
+    for k in ("zeitraum", "jahr_laufend", "rollierend_12m"):
+        assert ohne[k] == mit[k]                          # Vormerkungen mischen sich nie in die Ist-Zahlen
+
+
+def test_ausblick_vorgemerkt_geplant_und_jahr_hochgerechnet(con):
+    buche(con, "2026-12-01", -5.0, "Bäcker A")
+    plane(con, "2026-12-08", -10.0, "Bäcker Muster")                       # vorgemerkt (Datum bis heute)
+    plane(con, "2026-12-20", -12.0, "Bäcker extra")                        # geplant
+    plane(con, "2026-12-15", -3.0, "Bäcker Abo", "monatlich")              # Termine 15.12. und 15.01.
+    plane(con, "2026-12-12", -99.0, "Rewe")                                # passt nicht zur Auswahl
+    e = fs.berechne(con, regel(stichwoerter=["bäcker"], planung=True), bis="2027-01-31", heute=HEUTE_AB)["ausblick"]
+    assert e["bis"] == "2027-01-31"
+    assert e["vorgemerkt"] == {"summe": 10.0, "anzahl": 1, "alt": 0}
+    assert (e["geplant"]["summe"], e["geplant"]["anzahl"]) == (18.0, 3)    # 12 + 3 + 3
+    assert e["jahr"] == {"bis": "2026-12-31", "ist": 5.0, "plan": 25.0, "summe": 30.0}   # 10 + 12 + 3 bis 31.12.
+
+
+def test_ausblick_ohne_zukuenftiges_bis_reicht_bis_jahresende(con):
+    plane(con, "2026-12-20", -12.0, "Bäcker extra")
+    plane(con, "2027-02-01", -7.0, "Bäcker spaeter")
+    e = fs.berechne(con, regel(stichwoerter=["bäcker"], planung=True), heute=HEUTE_AB)["ausblick"]
+    assert e["bis"] == "2026-12-31" and (e["geplant"]["summe"], e["geplant"]["anzahl"]) == (12.0, 1)
+
+
+def test_ausblick_ohne_kleingeld_und_umbuchung(con):
+    plane(con, "2026-12-09", -1.5, "Kleingeld Plus - Sparen")
+    plane(con, "2026-12-09", -50.0, "Sparen Extrakonto", kategorie="umb")
+    plane(con, "2026-12-09", -4.0, "Sparen Brot", kategorie="brot")
+    e = fs.berechne(con, regel(stichwoerter=["kleingeld", "sparen"], planung=True), heute=HEUTE_AB)["ausblick"]
+    assert (e["vorgemerkt"]["summe"], e["vorgemerkt"]["anzahl"]) == (4.0, 1)
+
+
+def test_ausblick_alte_vormerkung_wird_markiert(con):
+    plane(con, "2026-11-20", -10.0, "Bäcker alt")
+    e = fs.berechne(con, regel(stichwoerter=["bäcker"], planung=True), heute=HEUTE_AB)["ausblick"]
+    assert e["vorgemerkt"]["alt"] == 1
+
+
+def test_ausblick_exakte_gegenpartei_nur_bei_gleichem_text(con):
+    plane(con, "2026-12-09", -4.0, "Bäcker A")
+    plane(con, "2026-12-09", -5.0, "Bäcker B")
+    e = fs.berechne(con, regel(gegenparteien=["bäcker a"], planung=True), heute=HEUTE_AB)["ausblick"]
+    assert (e["vorgemerkt"]["summe"], e["vorgemerkt"]["anzahl"]) == (4.0, 1)
+
+
+def test_umsaetze_liefert_plan_getrennt(con):
+    buche(con, "2026-12-01", -5.0, "Bäcker A")
+    plane(con, "2026-12-20", -12.0, "Bäcker extra")
+    plane(con, "2026-12-08", -10.0, "Bäcker Muster")
+    u = fs.umsaetze(con, regel(stichwoerter=["bäcker"], planung=True), heute=HEUTE_AB)
+    assert u["anzahl"] == 1 and len(u["zeilen"]) == 1                                  # Ist-Liste bleibt rein
+    assert [(p["datum"], p["status"], p["betrag"]) for p in u["plan"]] == [("2026-12-20", "geplant", 12.0), ("2026-12-08", "vorgemerkt", 10.0)]
+    assert fs.umsaetze(con, regel(stichwoerter=["bäcker"]), heute=HEUTE_AB)["plan"] == []
+
+
+def test_ausblick_ohne_treffer_im_ist_liefert_trotzdem_plan(con):
+    plane(con, "2026-12-20", -12.0, "Bäcker extra")
+    u = fs.umsaetze(con, regel(stichwoerter=["bäcker"], planung=True), heute=HEUTE_AB)
+    assert u["zeilen"] == [] and len(u["plan"]) == 1
+
+
+def test_gespeicherte_regel_merkt_planung(con):
+    fs.statistiken_tabelle(con)
+    fs.stat_speichern(con, "Brot", regel(stichwoerter=["brot"], planung=True), None, None)
+    assert fs.stat_laden(con, "Brot")["regel"]["planung"] is True
+    fs.stat_speichern(con, "Brot2", regel(stichwoerter=["brot"]), None, None)
+    assert "planung" not in fs.stat_laden(con, "Brot2")["regel"]
