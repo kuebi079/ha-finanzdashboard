@@ -11,7 +11,9 @@ Ablage in HA: /config/finanzen/finanzen_gegenkonto.py   ·   Dienste: /config/py
    bleibt er unverändert.
 """
 import datetime as dt
+import importlib.util
 import json
+import os
 import re
 import sqlite3
 
@@ -74,6 +76,14 @@ def werktage_plus(datum, n):
         if d.weekday() < 5:
             n -= 1
     return d
+
+
+def _geplant_teile():
+    pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finanzen_geplant_teile.py")
+    spec = importlib.util.spec_from_file_location("finanzen_geplant_teile_gk", pfad)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def _tabelle(con):
@@ -143,7 +153,15 @@ def bargeld_einbuchen(con, datum, betrag, text=None, konto=None, heute=None):
             abhebung = r
             break
         vormerkung = None
-        if abhebung:
+        in_vormerkung = None
+        if not abhebung:     # steckt das Bargeld schon als Bargeld-Teil in einer aufgeteilten Vormerkung (z. B. Einkauf an der Kasse)?
+            try:
+                in_vormerkung = _geplant_teile().offen_fuer_betrag(con, giro, b)
+            except Exception:
+                in_vormerkung = None
+        if in_vormerkung:
+            pass             # dann keine zweite Vormerkung „Bargeldauszahlung“ (sonst doppelt)
+        elif abhebung:
             con.execute("INSERT OR IGNORE INTO gegenkonto_erledigt VALUES (?, 'bargeld', ?, ?)", (abhebung["id"], f"buchung {buchung}", _jetzt()))
         else:
             ziel = werktage_plus(d, WERKTAGE)
@@ -160,7 +178,7 @@ def bargeld_einbuchen(con, datum, betrag, text=None, konto=None, heute=None):
         con.rollback()
         raise
     return {"buchung": buchung, "konto": bar["name"], "betrag": b, "datum": d.isoformat(),
-            "vormerkung": vormerkung, "abhebung": abhebung["datum"] if abhebung else None}
+            "vormerkung": vormerkung, "in_vormerkung": in_vormerkung, "abhebung": abhebung["datum"] if abhebung else None}
 
 
 def _stand_nach_import(con, karte, datum, bank_id):

@@ -79,16 +79,29 @@ def _geplante_zeilen(con, heute):
         konten = [r[0] for r in con.execute("SELECT DISTINCT konto_id FROM geplant")]
     except sqlite3.Error:
         return rohzeilen
+    try:
+        gt = _lade("finanzen_geplant_teile.py", "finanzen_geplant_teile_umsaetze")
+        geteilt = gt.alle(con)
+    except Exception:
+        gt, geteilt = None, {}
     for kid in konten:
         for d, g, vorgemerkt in gp.posten(con, kid, heute, ende):
             if vorgemerkt:
                 d = dt.date.fromisoformat(g["datum"][:10])   # vorgemerkt: mit dem eigenen Datum zeigen
             w = WIEDERHOLUNG_TEXT.get(g["wiederholung"], "")
             art = "Vorgemerkt" if vorgemerkt else "Geplant"
-            rohzeilen.append((d.isoformat(), 0, g["id"], {
+            zeile = {
                 "datum": _de(d), "konto": namen.get(kid, kid), "text": _zweizeilig(g["text"]),
                 "art": f"{art} ({w})" if w else art, "betrag": g["betrag"], "kat": g["kategorie_id"] or "",
-                "_key": {"art": "geplant", "id": g["id"]}, "_c": "diff"}))
+                "_key": {"art": "geplant", "id": g["id"]}, "_c": "diff"}
+            if gt and not g["wiederholung"]:     # Aufteilen auch bei Vormerkungen (finanzen_geplant_teile)
+                try:
+                    zeile["aufteilbar"] = bool(gt.aufteilbar(con, g))
+                    if geteilt.get(g["id"]):
+                        zeile["teile"] = geteilt[g["id"]]      # (Text bleibt unverändert: Löschen/Datum prüfen ihn)
+                except Exception:
+                    pass
+            rohzeilen.append((d.isoformat(), 0, g["id"], zeile))
     return rohzeilen
 
 

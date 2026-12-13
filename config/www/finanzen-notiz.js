@@ -10,6 +10,8 @@
  * - Amazon-Link: nur bei Zeilen, in denen Amazon/AMZN und eine Bestellnummer (###-#######-#######) vorkommen.
  *   Die Nummer wird nicht gespeichert, der Link entsteht beim Anzeigen aus dem Buchungstext.
  * Nur Bank- und manuelle Buchungen haben eine Notiz; geplante Einträge und Serien nicht.
+ * Einmalige Vormerkungen (Zeile mit _key.art "geplant" und aufteilbar/teile) öffnen denselben Dialog ohne Notizfeld, nur mit dem
+ *   Abschnitt „Aufteilen“ (finanzen-aufteilen.js, Dienste finanzen_geplant_teil*).
  * Jeder Schritt ist abgesichert: ein Fehler hier darf die Tabelle nie leer lassen.
  */
 customElements.whenDefined("finanzen-grid-card").then((cls) => {
@@ -36,6 +38,14 @@ customElements.whenDefined("finanzen-grid-card").then((cls) => {
     return null;
   }
 
+  /* Nummer der Vormerkung, wenn die Zeile eine aufteilbare (oder schon aufgeteilte) einmalige Vormerkung ist */
+  function geplantId(z) {
+    const k = z && z._key;
+    if (!k || k.art !== "geplant" || !k.id) return null;
+    if (!(z.aufteilbar || (Array.isArray(z.teile) && z.teile.length))) return null;
+    return Number(k.id);
+  }
+
   function bestellnummer(z) {
     if (!z) return null;
     const t = [z.text, z.name, z.zweck].filter(Boolean).join(" ");
@@ -59,7 +69,7 @@ customElements.whenDefined("finanzen-grid-card").then((cls) => {
     "td.nz a{text-decoration:none;flex:0 0 auto}" +
     "td.nz .nztext{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
     "td.nz .nzleer{opacity:.3;font-size:.9em}" +
-    "tr[data-nzid]{cursor:pointer}" +
+    "tr[data-nzid],tr[data-gid]{cursor:pointer}" +
     "@container (max-width:560px){td.nz .nzin{max-width:11em}}";
 
   function notizSpalte(karte) {
@@ -70,7 +80,8 @@ customElements.whenDefined("finanzen-grid-card").then((cls) => {
     if (!s || !Array.isArray(s.zeilen) || !tabelle) return;
     r.querySelectorAll("[data-nz]").forEach((e) => e.remove());   // idempotent: alte Spalte und Stil zuerst entfernen
     const ids = s.zeilen.map(buchungsId);
-    if (!ids.some(Boolean)) return;
+    const gids = s.zeilen.map(geplantId);
+    if (!ids.some(Boolean) && !gids.some(Boolean)) return;
     const kopf = tabelle.querySelector("thead tr");
     const tbody = tabelle.querySelector("tbody");
     if (!kopf || !tbody) return;
@@ -109,6 +120,8 @@ customElements.whenDefined("finanzen-grid-card").then((cls) => {
       } else {
         tr.removeAttribute("data-nzid");
       }
+      if (gids[i]) tr.setAttribute("data-gid", String(gids[i]));
+      else tr.removeAttribute("data-gid");
       tr.dataset.t = tr.dataset.t0 + (zusatz ? " " + zusatz : "");
       if (pos >= 0 && tr.children[pos]) tr.children[pos].insertAdjacentElement("afterend", td);
       else tr.appendChild(td);
@@ -126,13 +139,15 @@ customElements.whenDefined("finanzen-grid-card").then((cls) => {
       tbody.__nzKlick = true;
       tbody.addEventListener("click", (e) => {
         if (e.target.closest("select, input, button, a, textarea, option, label")) return;
-        const tr = e.target.closest("tr[data-nzid]");
+        const tr = e.target.closest("tr[data-nzid], tr[data-gid]");
         if (!tr) return;
         const aktuell = karte._seiten && karte._seiten[karte._seite];
         const jetzt = [...tbody.querySelectorAll("tr[data-t]")].filter((x) => !x.classList.contains("summe"));
         const z = aktuell && aktuell.zeilen[jetzt.indexOf(tr)];
         const id = buchungsId(z);
-        if (id) dialog(karte, z, id);
+        if (id) { dialog(karte, z, id, false); return; }
+        const gid = geplantId(z);
+        if (gid) dialog(karte, z, gid, true);
       });
     }
   }
@@ -164,8 +179,8 @@ customElements.whenDefined("finanzen-grid-card").then((cls) => {
     @media (max-width:600px) { .ov { align-items:flex-end } .box { width:100%; border-radius:16px 16px 0 0 } }
   `;
 
-  function dialog(karte, z, id) {
-    const alt = notizen(karte)[String(id)] || "";
+  function dialog(karte, z, id, geplant) {
+    const alt = geplant ? "" : (notizen(karte)[String(id)] || "");
     const nr = bestellnummer(z);
     const betrag = typeof z.betrag === "number" ? EUR.format(z.betrag) : "";
     const kopfzeile = [z.datum, z.konto].filter(Boolean).join(" · ");
@@ -173,19 +188,19 @@ customElements.whenDefined("finanzen-grid-card").then((cls) => {
 
     const host = document.createElement("div");
     host.setAttribute("data-finanzen-dialog", "");
-    host.__zeile = z; host.__karte = karte; host.__id = id;   // für finanzen-aufteilen.js
+    host.__zeile = z; host.__karte = karte; host.__id = id; host.__geplant = !!geplant;   // für finanzen-aufteilen.js
     document.body.appendChild(host);
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = `<style>${DIALOG_STIL}</style>
-      <div class="ov"><div class="box" role="dialog" aria-modal="true" aria-label="Notiz zur Buchung">
+      <div class="ov"><div class="box" role="dialog" aria-modal="true" aria-label="${geplant ? "Vormerkung aufteilen" : "Notiz zur Buchung"}">
         <div class="kopf"><div class="titel"><b>${esc(betrag)}</b><span>${esc(kopfzeile)}</span><small>${esc(text)}</small></div>
           <button type="button" class="zu" aria-label="Schließen">✕</button></div>
         ${nr ? `<a class="amazon" href="${bestelllink(nr)}" target="_blank" rel="noopener noreferrer">🛒 <span>Zur Amazon-Bestellung</span><small>${esc(nr)}</small></a>` : ""}
-        <div class="feld"><label for="nz-text">Notiz</label>
-          <textarea id="nz-text" rows="3" maxlength="500" placeholder="Wofür war die Ausgabe? Was wurde gekauft?">${esc(alt)}</textarea></div>
+        ${geplant ? "" : `<div class="feld"><label for="nz-text">Notiz</label>
+          <textarea id="nz-text" rows="3" maxlength="500" placeholder="Wofür war die Ausgabe? Was wurde gekauft?">${esc(alt)}</textarea></div>`}
         <div class="meldung" id="nz-meldung"></div>
-        <div class="aktion"><button type="button" class="knopf" data-a="zu">Abbrechen</button>
-          <button type="button" class="knopf primaer" data-a="speichern">Speichern</button></div>
+        <div class="aktion"><button type="button" class="knopf" data-a="zu">${geplant ? "Schließen" : "Abbrechen"}</button>
+          ${geplant ? "" : '<button type="button" class="knopf primaer" data-a="speichern">Speichern</button>'}</div>
       </div></div>`;
 
     const feld = root.getElementById("nz-text");
@@ -194,6 +209,7 @@ customElements.whenDefined("finanzen-grid-card").then((cls) => {
     const taste = (e) => { if (e.key === "Escape") zu(); };
     host.__zu = zu;
     const speichern = async () => {
+      if (!feld) return;
       const neu = feld.value.replace(/\s+/g, " ").trim().slice(0, 500);
       if (neu === alt) { zu(); return; }
       const knoepfe = root.querySelectorAll("button");
@@ -212,11 +228,14 @@ customElements.whenDefined("finanzen-grid-card").then((cls) => {
     document.addEventListener("keydown", taste);
     root.querySelector(".zu").addEventListener("click", zu);
     root.querySelector('[data-a="zu"]').addEventListener("click", zu);
-    root.querySelector('[data-a="speichern"]').addEventListener("click", speichern);
+    const sp = root.querySelector('[data-a="speichern"]');
+    if (sp) sp.addEventListener("click", speichern);
     root.querySelector(".ov").addEventListener("click", (e) => { if (e.target.classList.contains("ov")) zu(); });
-    feld.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") speichern(); });
-    feld.focus();
-    feld.setSelectionRange(feld.value.length, feld.value.length);
+    if (feld) {
+      feld.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") speichern(); });
+      feld.focus();
+      feld.setSelectionRange(feld.value.length, feld.value.length);
+    }
   }
 
   const original = proto._render;

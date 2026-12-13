@@ -4,6 +4,8 @@
  * dort die Zeile (__zeile), die Karte (__karte), die Buchungs-ID (__id) und die Schließen-Funktion (__zu).
  * Ist die Zeile ein aufteilbarer Bankumsatz (Feld aufteilbar oder teile aus finanzen_umsaetze), kommt vor die Knöpfe
  * ein Abschnitt: Teile, Rest, „Teil abtrennen“ (Betrag + Kategorie) und „Aufteilung aufheben“ (zwei Tipps).
+ * Bei einer Vormerkung (host.__geplant, Dialog ohne Notizfeld) laufen dieselben Schritte über pyscript.finanzen_geplant_teil /
+ * finanzen_geplant_teil_aufheben (Vormerkung bleibt ganz, der Bankumsatz wird später automatisch genauso aufgeteilt).
  * Gespeichert wird über pyscript.finanzen_aufteilen_teil / _aufheben (Antwort {ok, fehler}); danach schließt der Dialog,
  * die Liste zieht nach, sobald der Umsatz-Sensor neu berechnet ist.
  * Jeder Schritt ist abgesichert: ein Fehler hier darf den Notiz-Dialog nie stören.
@@ -40,13 +42,14 @@
     .at .knopf.gefahr { border-color:var(--error-color,#c62828); color:var(--error-color,#c62828) }
     .at .meldung { padding:6px 0 0 }`;
 
-  function html(karte, z) {
+  function html(karte, z, geplant) {
     const s0 = karte && Array.isArray(karte._seiten) && karte._seiten[0];
     const opt = ((s0 && s0.optionen) || []).filter((o) => o.v !== z.kat && o.g !== "umbuchung");   // g = Gruppe
     const teile = Array.isArray(z.teile) ? z.teile : [];
     return `<style>${STIL}</style><div class="at" role="group" aria-label="Aufteilen"><div class="t">Aufteilen</div>
       ${teile.length ? `<div data-teile>${esc(teile.map((t) => `${EUR.format(t.betrag)} ${t.name}${t.rest ? " (Rest)" : ""}`).join(" · "))}</div>` : ""}
-      <div class="leise">Rest in der Kategorie des Umsatzes: ${esc(EUR.format(rest(z)))}</div>
+      <div class="leise">Rest in der Kategorie ${geplant ? "der Vormerkung" : "des Umsatzes"}: ${esc(EUR.format(rest(z)))}</div>
+      ${geplant ? '<div class="leise">Die Vormerkung bleibt ganz stehen. Der Bankumsatz wird automatisch genauso aufgeteilt, sobald er da ist (er braucht dann eine Kategorie). Ein Teil „Bargeld“ ersetzt die Vormerkung „Bargeldauszahlung“.</div>' : ""}
       <div class="zeile"><input id="at-betrag" inputmode="decimal" autocomplete="off" placeholder="Betrag" aria-label="Betrag des Teils">
         <select id="at-kat" aria-label="Kategorie des Teils"><option value="">– Kategorie –</option>
           ${opt.map((o) => `<option value="${esc(o.v)}">${esc(o.t)}</option>`).join("")}</select>
@@ -55,7 +58,7 @@
       <div class="meldung" id="at-meldung" role="status" aria-live="polite"></div></div>`;
   }
 
-  function verbinden(karte, root, z, id, zu) {
+  function verbinden(karte, root, z, id, zu, geplant) {
     const meldung = root.getElementById("at-meldung");
     const knoepfe = () => root.querySelectorAll("button");
     const rufe = async (dienst, daten) => {
@@ -86,7 +89,8 @@
       if (b === null || b < 0.01) { meldung.textContent = "Bitte einen Betrag eintragen."; return; }
       if (Math.round(b * 100) >= Math.round(rest(z) * 100)) { meldung.textContent = `Der Teil muss kleiner als der Rest sein (${EUR.format(rest(z))}).`; return; }
       if (!kat) { meldung.textContent = "Bitte eine Kategorie wählen."; return; }
-      rufe("finanzen_aufteilen_teil", { buchung_id: id, betrag: String(b), kategorie: kat });
+      if (geplant) rufe("finanzen_geplant_teil", { id, betrag: String(b), kategorie: kat });
+      else rufe("finanzen_aufteilen_teil", { buchung_id: id, betrag: String(b), kategorie: kat });
     });
     const auf = root.querySelector('[data-at="aufheben"]');
     if (auf) {
@@ -102,7 +106,7 @@
         }
         if (Date.now() - bereit < 600) return;
         clearTimeout(uhr);   // läuft der Aufruf länger, setzt der Zeitgeber den Knopf nicht mehr zurück
-        rufe("finanzen_aufteilen_aufheben", { buchung_id: id }).then((ok) => {
+        (geplant ? rufe("finanzen_geplant_teil_aufheben", { id }) : rufe("finanzen_aufteilen_aufheben", { buchung_id: id })).then((ok) => {
           if (ok) return;
           bereit = 0;        // nach einem Fehler wieder mit Nachfrage, nie mit einem einzelnen Tipp
           auf.textContent = "Aufteilung aufheben";
@@ -120,8 +124,9 @@
       if (root.querySelector(".at")) return;
       const aktion = root.querySelector(".aktion");
       if (!aktion) return;
-      aktion.insertAdjacentHTML("beforebegin", html(host.__karte, z));
-      verbinden(host.__karte, root, z, host.__id, () => (typeof host.__zu === "function" ? host.__zu() : host.remove()));
+      const geplant = !!host.__geplant;
+      aktion.insertAdjacentHTML("beforebegin", html(host.__karte, z, geplant));
+      verbinden(host.__karte, root, z, host.__id, () => (typeof host.__zu === "function" ? host.__zu() : host.remove()), geplant);
     } catch (err) {
       console.error("finanzen: Aufteilen", err);
     }

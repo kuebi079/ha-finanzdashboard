@@ -1,5 +1,15 @@
 # Änderungen
 
+## Dezember 2026 (Aufteilen bei Vormerkungen)
+
+- **Vormerkungen aufteilen:** Wie bei gebuchten Umsätzen lässt sich bei einer einmaligen Vormerkung auf Giro- oder Gemeinschaftskonto ein Teil mit eigener Kategorie abtrennen (z. B. Einkauf 94,73 € = 44,73 € Lebensmittel + 50,00 € Bargeld an der Kasse). Die Vormerkung bleibt ganz stehen, damit der Abgleich später den einen Bankumsatz findet.
+- **Bargeld-Teil:** Ein Teil der Kategorie Bargeld entfernt eine doppelte Vormerkung „Bargeldauszahlung“ gleichen Betrags. Wird das Bargeld erst danach eingebucht, legt `bargeld_einbuchen` keine zweite Vormerkung an.
+- **Bankumsatz automatisch teilen:** Sobald der Bankumsatz da ist, teilt der Durchlauf `finanzen_tag.alles` ihn genauso auf (er braucht dafür eine Kategorie, sonst wartet es; ohne Umsatz verfällt die Aufteilung nach 21 Tagen).
+- **Anzeige:** Tabelle „Geplant & vorgemerkt“ mit Spalte „Aufgeteilt“; in der Umsatzliste öffnet ein Tipp auf eine Vormerkung den Dialog nur mit dem Abschnitt „Aufteilen“.
+- **Technik:** neue Dateien `finanzen/finanzen_geplant_teile.py` (Logik) und `pyscript/finanzen_geplant_teile.py` (Dienste `finanzen_geplant_teil`, `finanzen_geplant_teil_aufheben` sowie `finanzen_app_geplant_teil*` mit Prüfung von Text und Betrag). Geändert: `finanzen_tag.py`, `finanzen_gegenkonto.py`, `finanzen_geplant.py`, `finanzen_umsaetze.py`, `www/finanzen-notiz.js`, `www/finanzen-aufteilen.js`. Tests: `tests/test_geplant_teile.py`.
+
+**Beim Update beachten:** Vorher Datenbank sichern. Die geänderten und neuen Dateien nach `/config/finanzen/`, `/config/pyscript/` und `/config/www/` kopieren (bei den JS-Dateien `?v=` erhöhen), `pyscript.reload` mit `global_ctx: "*"`, danach `pyscript.finanzen_aktualisieren`, hart neu laden. Die Tabellen legt das Modul selbst an.
+
 ## Dezember 2026 (Simulator: Reiter „Verlauf“ erklärt den Tiefstand; Gehalt am Monatsende)
 
 - **Neuer Reiter „Verlauf“ im Simulator:** Zum Konto der „Ansicht“ stehen alle Bewegungen von heute bis zum Tiefstandstag, je Tag mit Text, Betrag, Herkunft (Bank, Serie, geplant, Vormerkung, manuell, Budget, Umbuchung, Simulation) und Tagesendstand mit und ohne Simulation. Der Tiefstandstag ist markiert. Eine Zeile „Sonstiges (Rest zur Linie)“ gleicht Differenzen aus, die nicht einzeln benannt werden konnten – die Liste geht immer auf. Der Kern führt die Einzelbewegungen mit (`_vermerk`, `_verlauf_bauen`); die App holt sie über `verlauf_app`.

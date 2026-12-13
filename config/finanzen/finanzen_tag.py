@@ -73,6 +73,14 @@ def _geplant_modul():
     return mod
 
 
+def _geplant_teile_modul():
+    pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finanzen_geplant_teile.py")
+    spec = importlib.util.spec_from_file_location("finanzen_geplant_teile_tag", pfad)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _schluessel(gegenpartei, zweck):
     name = (gegenpartei or "").strip().lower()
     if not name:
@@ -498,6 +506,10 @@ def alles(con):
     """Abgleich, Erkennung und Vorschau in einem Durchlauf."""
     a = manuelle_abgleichen(con)
     a["geplant_entfernt"] = _geplant_modul().abgleichen(con)["entfernt"]
+    try:   # Aufteilung einer Vormerkung: den Bankumsatz genauso aufteilen, sobald er da ist (Modul optional)
+        a["geplant_teile"] = _geplant_teile_modul().abarbeiten(con)
+    except Exception:
+        a["geplant_teile"] = []
     freitagssparen_zuordnen(con)
     e = serien_erkennen(con)
     v = vorschau(con)

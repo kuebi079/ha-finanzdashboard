@@ -73,6 +73,18 @@ def _tabelle(con):
         con.execute("ALTER TABLE geplant ADD COLUMN kleingeld_zu INTEGER")
 
 
+def _teile_aller(con):
+    """(Modul, {Nummer: Teile}) der aufgeteilten Vormerkungen (Modul finanzen_geplant_teile, optional)."""
+    try:
+        pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finanzen_geplant_teile.py")
+        spec = importlib.util.spec_from_file_location("finanzen_geplant_teile_gp", pfad)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod, mod.alle(con)
+    except Exception:
+        return None, {}
+
+
 def _norm(text):
     return re.sub(r"[^a-z0-9]", "", (text or "").lower())
 
@@ -401,12 +413,17 @@ def uebersicht(con, heute=None):
     heute = heute or dt.date.today()
     namen = {r["id"]: r["name"] for r in con.execute("SELECT id, name FROM konten")}
     zeilen = []
+    gt, geteilt = _teile_aller(con)
     for g in con.execute("SELECT * FROM geplant ORDER BY datum, id").fetchall():
         d = _datum(g["datum"])
         status = "vorgemerkt" if d <= heute else "geplant"
         zeilen.append({"datum": _de(d), "datum_iso": d.isoformat(), "text": g["text"], "konto": namen.get(g["konto_id"], g["konto_id"]),
                        "status": status if not g["wiederholung"] else WIEDERHOLUNG_TEXT.get(g["wiederholung"], status),
                        "betrag": g["betrag"], "kopie": True, "_key": {"id": g["id"]}, "empfaenger": g["empfaenger"] or "",
+                       "kat": g["kategorie_id"] or "", "aufteilbar": bool(gt and gt.aufteilbar(con, g)),
+                       "teile": geteilt.get(g["id"]) or None,
+                       "geteilt": (" · ".join(f"{t['betrag']:,.2f} € {t['name']}".replace(",", "X").replace(".", ",").replace("X", ".")
+                                              for t in geteilt[g["id"]])) if geteilt.get(g["id"]) else "",
                        "_c": "diff"})
     summe = round(sum(z["betrag"] for z in zeilen), 2)
     summe_text = f"{summe:,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
@@ -422,8 +439,9 @@ def uebersicht(con, heute=None):
         "spalten": [{"k": "datum", "t": "Datum", "w": "name", "fmt": "text",
                      "aktion": {"label": "✕", "dienst": "pyscript.finanzen_geplant_loeschen"}},
                     {"k": "betrag", "t": "Betrag", "fmt": "eur", "w": "16%", "color": "diff"},
-                    {"k": "text", "t": "Text", "txt": True, "fmt": "text", "w": "26%"},
-                    {"k": "konto", "t": "Konto", "txt": True, "fmt": "text", "w": "16%"},
+                    {"k": "text", "t": "Text", "txt": True, "fmt": "text", "w": "22%"},
+                    {"k": "geteilt", "t": "Aufgeteilt", "txt": True, "fmt": "text", "w": "16%"},
+                    {"k": "konto", "t": "Konto", "txt": True, "fmt": "text", "w": "12%"},
                     {"k": "empfaenger", "t": "Empfänger", "txt": True, "fmt": "text", "w": "14%"},
                     {"k": "status", "t": "Art", "txt": True, "fmt": "text", "w": "14%"}],
         "dienst": "pyscript.finanzen_geplant_loeschen", "zeilen": zeilen}
