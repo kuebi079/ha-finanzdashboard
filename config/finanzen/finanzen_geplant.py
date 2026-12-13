@@ -48,6 +48,15 @@ KLEINGELD_KONTOTYPEN = ("giro",)
 KLEINGELD_VERFALL = 7                         # Tage nach dem Termin ohne Kleingeld-Buchung: Vormerkung entfällt
 ZAHLARTEN_KARTE = ("visa", "girocard")
 
+# Text-Abgleich für einmalige Einträge (4. Durchgang): Der Text der Vormerkung steckt in der Gegenpartei der Bankbuchung
+# (z. B. „VISA PHILIPS HUE WEBSTORE“ für „Philips Hue Webstore“), der Betrag weicht höchstens um TEXT_TOLERANZ_EUR
+# oder TEXT_TOLERANZ_PROZENT ab (Cent-Differenzen, Währungsumrechnung). Das Fenster reicht bis TEXT_RUECKWAERTS Tage
+# vor dem Anlegen der Vormerkung zurück (Buchung kann vor der Vormerkung eintreffen).
+TEXT_MIN_ZEICHEN = 5
+TEXT_TOLERANZ_EUR = 0.50
+TEXT_TOLERANZ_PROZENT = 0.02
+TEXT_RUECKWAERTS = 3
+
 
 class GeplantFehler(ValueError):
     pass
@@ -237,11 +246,13 @@ def abgleichen(con, heute=None):
     Abgänge auf einem Extra-Konto (GEGENKONTO) werden gegen den Zugang auf dem Gegenkonto abgeglichen
     (gleicher Betrag mit umgekehrtem Vorzeichen).
 
-    Drei Durchgänge, damit sich die Einträge nicht gegenseitig Umsätze wegnehmen:
+    Vier Durchgänge, damit sich die Einträge nicht gegenseitig Umsätze wegnehmen:
       1. exakter Betrag (alle Einträge),
       2. Empfänger: Einträge mit Stichwort (z. B. „octopus“) nehmen den Umsatz, dessen Gegenpartei/Verwendungszweck das Stichwort
          enthält, egal wie hoch der Betrag ist (schwankende Beträge); der Planbetrag bleibt in der Planung,
-      3. 3 % Toleranz für Wiederkehrende ohne Stichwort (Preisänderungen).
+      3. 3 % Toleranz für Wiederkehrende ohne Stichwort (Preisänderungen),
+      4. Einmalige ohne exakten Treffer: Text der Vormerkung steckt in der Gegenpartei (Präfixe wie „VISA“ stören nicht) und der
+         Betrag liegt innerhalb von TEXT_TOLERANZ_EUR / TEXT_TOLERANZ_PROZENT (Cent-Abweichung).
     Unter mehreren Treffern gewinnt der betragsnächste, bei Gleichstand der zeitlich nächste zum Termin."""
     _tabelle(con)
     heute = heute or dt.date.today()
@@ -261,6 +272,29 @@ def abgleichen(con, heute=None):
             ab = max(d - dt.timedelta(days=3), _datum(g["erstellt_am"]) - dt.timedelta(days=1))
         bis = max(d, heute) + dt.timedelta(days=3)
         toleranz = abs(soll) * 0.03 + 0.01 if modus == "toleranz" else 0.005
+        if modus == "text":
+            if w or _ist_kleingeld(g["text"]):
+                return None
+            tn = _norm(g["text"])
+            if len(tn) < TEXT_MIN_ZEICHEN:
+                return None
+            ab = max(d - dt.timedelta(days=3), _datum(g["erstellt_am"]) - dt.timedelta(days=TEXT_RUECKWAERTS))
+            erlaubt = max(TEXT_TOLERANZ_EUR, abs(soll) * TEXT_TOLERANZ_PROZENT)
+            kandidaten = []
+            for b in con.execute(
+                    """SELECT id, datum, betrag, gegenpartei FROM buchungen
+                       WHERE quelle='bank' AND konto_id=? AND datum BETWEEN ? AND ?""",
+                    (konto, ab.isoformat(), bis.isoformat())).fetchall():
+                bn = _norm(b["gegenpartei"])
+                if b["id"] in benutzt or b["betrag"] * soll <= 0 or abs(b["betrag"] - soll) > erlaubt + 0.005:
+                    continue
+                if tn in bn or (len(bn) >= TEXT_MIN_ZEICHEN and bn in tn):
+                    kandidaten.append(b)
+            kandidaten = [b for b in kandidaten if not _ist_kleingeld(b["gegenpartei"])]
+            if not kandidaten:
+                return None
+            return min(kandidaten, key=lambda b: (round(abs(b["betrag"] - soll), 2),
+                                                  abs((_datum(b["datum"]) - d).days), b["datum"], b["id"]))
         if modus == "empfaenger":
             stichwort = _norm(g["empfaenger"])
             if len(stichwort) < 3:
@@ -312,6 +346,12 @@ def abgleichen(con, heute=None):
         if g["id"] in erledigt or not g["wiederholung"] or g["empfaenger"]:
             continue
         t = suche(g, "toleranz")
+        if t:
+            uebernehmen(g, t)
+    for g in plaene:                                   # 4. Einmalige: Text in der Gegenpartei + kleine Betragsabweichung
+        if g["id"] in erledigt or g["wiederholung"] or g["empfaenger"]:
+            continue
+        t = suche(g, "text")
         if t:
             uebernehmen(g, t)
     for g in plaene:

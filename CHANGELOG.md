@@ -1,5 +1,14 @@
 # Änderungen
 
+## Dezember 2026 (Abgleich: Vormerkung mit Cent-Abweichung und Händler-Präfix)
+
+- **Doppelzählung behoben:** Eine einmalige Vormerkung („Philips Hue Webstore“ −14,95 €) blieb stehen, obwohl die Bankbuchung („VISA PHILIPS HUE WEBSTORE“ −14,94 €) schon da war, weil der Abgleich bei Einmaligen den exakt gleichen Betrag verlangte. Die Vormerkung minderte den Stand in Tagesvorschau und Simulator ein zweites Mal.
+- **Neuer 4. Durchgang im Abgleich** (nur einmalige Einträge ohne Empfänger-Stichwort, nach den drei bisherigen): Der Text der Vormerkung muss in der Gegenpartei der Buchung stehen (Präfixe wie „VISA“ stören nicht, mindestens 5 Zeichen) und der Betrag höchstens um 0,50 € oder 2 % abweichen. Das Fenster reicht bis 3 Tage vor dem Anlegen der Vormerkung zurück. Kleingeld-Plus-Einträge sind ausgenommen.
+- **Anpassen** (oben in `finanzen/finanzen_geplant.py`): `TEXT_MIN_ZEICHEN`, `TEXT_TOLERANZ_EUR`, `TEXT_TOLERANZ_PROZENT`, `TEXT_RUECKWAERTS`.
+- Tests: `tests/test_abgleich.py`.
+
+**Beim Update beachten:** Vorher Datenbank sichern. `finanzen/finanzen_geplant.py` nach `/config/finanzen/`, danach `pyscript.reload` (das Modul wird beim Laden von pyscript zwischengespeichert).
+
 ## Dezember 2026 (Statistik: Ausblick mit vorgemerkten und geplanten Umsätzen)
 
 - **Schalter „inkl. vorgemerkt & geplant (Ausblick)“** in der Statistikkarte (Standard aus). Die Ist-Kennzahlen (Summe, Ø, laufendes Jahr, 12 Monate) bleiben reine Bankbuchungen; Vormerkungen mischen sich nie hinein.

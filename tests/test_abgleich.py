@@ -177,6 +177,34 @@ def test_vormerkbar_nach_kontotyp():
         raise AssertionError("unbekanntes Konto muss abgelehnt werden")
 
 
+def test_text_abgleich_cent_abweichung_und_praefix():
+    """Regression 13.12.2026: Vormerkung „Philips Hue Webstore“ −14,95 € (02.12.) gegen Buchung „VISA PHILIPS HUE WEBSTORE“
+    −14,94 € (01.12.): Cent-Abweichung und Präfix dürfen den Abgleich nicht verhindern."""
+    m = lade()
+    con = db()
+    m._tabelle(con)
+    con.execute("INSERT INTO geplant (konto_id, datum, betrag, text, erstellt_am, wiederholung) VALUES ('giro','2026-12-02',-14.95,'Philips Hue Webstore','2026-12-02 09:00:00',0)")
+    buchung(con, "2026-12-01", -14.94, "VISA PHILIPS HUE WEBSTORE")
+    m.abgleichen(con, dt.date(2026, 12, 13))
+    assert con.execute("SELECT COUNT(*) FROM geplant").fetchone()[0] == 0
+
+
+def test_text_abgleich_lehnt_ab():
+    """Anderer Händler, zu kurzer Text, zu große Abweichung, wiederkehrend und zu spät angelegt bleiben stehen."""
+    m = lade()
+    con = db()
+    m._tabelle(con)
+    ins = "INSERT INTO geplant (konto_id, datum, betrag, text, erstellt_am, wiederholung) VALUES ('giro','2026-12-02',?,?,?,?)"
+    con.execute(ins, (-14.95, "Amazon", "2026-12-02 09:00:00", 0))
+    con.execute(ins, (-14.95, "Hue", "2026-12-02 09:00:00", 0))
+    con.execute(ins, (-16.50, "Philips Hue Webstore", "2026-12-02 09:00:00", 0))
+    con.execute(ins, (-14.95, "Philips Hue Webstore", "2026-12-08 09:00:00", 0))
+    con.execute(ins, (-14.95, "Philips Hue Webstore", "2026-12-02 09:00:00", 1))
+    buchung(con, "2026-12-01", -14.94, "VISA PHILIPS HUE WEBSTORE")
+    m.abgleichen(con, dt.date(2026, 12, 4))
+    assert con.execute("SELECT COUNT(*) FROM geplant WHERE wiederholung=0").fetchone()[0] == 4
+
+
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"):
