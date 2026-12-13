@@ -63,7 +63,7 @@ def _anzeigen(e=None):
     if ansicht not in e["reihen"]:
         ansicht = "Gesamt"
     monate = HORIZONTE.get(_wert(S_HORIZONT), 12)
-    seiten = task.executor(sim.seiten_aus, e, monate)
+    seiten = task.executor(sim.seiten_aus, e, monate, ansicht)
     zeile = [z for z in e["zeilen"] if z["name"] == ansicht]
     state.set(SENSOR, len([s for s in e["szenarien"] if s["aktiv"]]), new_attributes={
         "friendly_name": "Simulator", "icon": "mdi:chart-timeline-variant", "seiten": seiten,

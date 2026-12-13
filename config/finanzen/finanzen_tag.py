@@ -286,6 +286,32 @@ def freitagssparen_zuordnen(con):
     return {"zugeordnet": n}
 
 
+# --------------------------------------------------------------------------- Gehalt
+GEHALT_KATEGORIE = "Gehalt"   # Name der Gehalts-Kategorie; Serien dieser Kategorie nehmen den E&A-Betrag des Folgemonats (siehe unten)
+GEHALT_AB_TAG = 20            # Zahlungen ab diesem Tag des Monats gehören in E&A zum Folgemonat (Gehalt kommt am Monatsende); 32 = aus
+_PLAN_CACHE = {}
+
+
+def _serienbetrag(con, s, d, kategorien):
+    """Erwarteter Betrag einer Serie am Tag d. Gehalt vom Monatsende zählt in E&A zum Folgemonat: dann gilt dessen Planbetrag
+    statt des Serienbetrags (Dezember-Gehalt = E&A Januar). Ohne Planbetrag bleibt der Serienbetrag."""
+    betrag = round(s["betrag"], 2)
+    if s["betrag"] <= 0 or kategorien.get(s["kategorie_id"]) != GEHALT_KATEGORIE or d.day < GEHALT_AB_TAG:
+        return betrag
+    j, m = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
+    try:
+        if (j, m) not in _PLAN_CACHE:
+            pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finanzen_kern.py")
+            spec = importlib.util.spec_from_file_location("finanzen_kern_tag", pfad)
+            kern = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(kern)
+            _PLAN_CACHE[(j, m)] = kern.plan_monat(con, j, m)[0]
+        plan = _PLAN_CACHE[(j, m)].get(s["kategorie_id"])
+    except Exception:
+        return betrag
+    return round(plan, 2) if plan and plan > 0 else betrag
+
+
 # --------------------------------------------------------------------------- Vorschau
 def _anker_saldo(con, konto_id):
     r = con.execute(
@@ -351,6 +377,7 @@ def _extra_gegenbuchungen(con, geplant, voll, heute, ende):
 def vorschau(con, heute=None):
     """Tag-für-Tag-Vorschau je Girokonto/Gemeinschaftskonto (30 Tage zurück bis 120 Tage voraus)."""
     _tabelle(con)
+    _PLAN_CACHE.clear()
     heute = heute or dt.date.today()
     start = heute - dt.timedelta(days=TAGE_ZURUECK)
     ende = heute + dt.timedelta(days=TAGE_VOR)
@@ -419,7 +446,7 @@ def vorschau(con, heute=None):
                         break
                 if doppelt:
                     continue
-                tage[d].append({"t": s["name"], "b": round(s["betrag"], 2),
+                tage[d].append({"t": s["name"], "b": _serienbetrag(con, s, d, kategorien),
                                 "k": kategorien.get(s["kategorie_id"], ""),
                                 "a": "erwartet" if ueberfaellig else "serie", "i": s["id"]})
         # Zukunft: Freitagssparen (nur Girokonto)

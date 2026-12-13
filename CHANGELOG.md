@@ -1,5 +1,15 @@
 # Änderungen
 
+## Dezember 2026 (Simulator: Reiter „Verlauf“ erklärt den Tiefstand; Gehalt am Monatsende)
+
+- **Neuer Reiter „Verlauf“ im Simulator:** Zum Konto der „Ansicht“ stehen alle Bewegungen von heute bis zum Tiefstandstag, je Tag mit Text, Betrag, Herkunft (Bank, Serie, geplant, Vormerkung, manuell, Budget, Umbuchung, Simulation) und Tagesendstand mit und ohne Simulation. Der Tiefstandstag ist markiert. Eine Zeile „Sonstiges (Rest zur Linie)“ gleicht Differenzen aus, die nicht einzeln benannt werden konnten – die Liste geht immer auf. Der Kern führt die Einzelbewegungen mit (`_vermerk`, `_verlauf_bauen`); die App holt sie über `verlauf_app`.
+- **Tiefstand über mehrere Tage:** Bleibt der Stand nach dem Tiefstand mehrere Tage gleich (z. B. bis zum nächsten Gehalt), zeigt die Ergebnis-Tabelle „26.12.2026 bis 28.12.2026“ statt nur des ersten Tages.
+- **Gehalt am Monatsende:** Eine Serie der Kategorie „Gehalt“ (Konstante `GEHALT_KATEGORIE` in `finanzen_tag.py`) nimmt ab dem 20. eines Monats den E&A-Planbetrag des **Folgemonats** statt des Serienbetrags, weil E&A das Gehalt vom Monatsende dem Folgemonat zurechnet. Fehlt der Planbetrag, bleibt der Serienbetrag. Abschalten: `GEHALT_AB_TAG = 32`. Wirkt in Tagesvorschau, App und Simulator.
+- **Budgets im Simulator abschaltbar:** `BUDGET_AUS_PLAN = False` in `finanzen_sim.py` rechnet nur mit Buchungen, Vormerkungen, Serien und geplanten Posten (ohne die E&A-Richtwerte der variablen Ausgaben). Standard bleibt `True`.
+- Tests: `tests/test_verlauf.py`.
+
+**Beim Update beachten:** Vorher Datenbank sichern. `finanzen/finanzen_sim.py` und `finanzen/finanzen_tag.py` nach `/config/finanzen/`, `pyscript/finanzen_sim.py` nach `/config/pyscript/`, danach `pyscript.reload` mit `global_ctx: "*"` (die Module werden beim Laden von pyscript zwischengespeichert).
+
 ## Dezember 2026 (Simulator: Einnahme mit Gegenkonto kehrt die Richtung um)
 
 - **Fehler behoben:** Ein simulierter Umsatz mit Gegenkonto wurde immer als „Konto → Gegenkonto“ gebucht, auch wenn die Art „Einnahme“ gewählt war. Eine Einnahme von 184,68 € auf dem Girokonto mit Gegenkonto „Anschaffungen & Hobby“ senkte deshalb das Girokonto. Jetzt gilt: **Ausgabe** = Betrag geht vom Konto zum Gegenkonto, **Einnahme** = Betrag kommt vom Gegenkonto aufs Konto. Ohne Gegenkonto ändert sich nichts.
