@@ -516,7 +516,7 @@ def simulator():
                     "Ausgangspunkt sind die aktuellen Stände plus die bestehende Planung. Umsätze gehören zu einem Szenario, das du ein- und "
                     "ausschalten kannst. Mit Gegenkonto wird es eine Umbuchung."), spanne=3),
         gitter(heading("Simulierten Umsatz anlegen", "mdi:plus-circle-outline"),
-               text("Mit Gegenkonto wird daraus eine Umbuchung (Betrag geht vom Konto zum Gegenkonto). Anzahl 0 = wiederholt sich bis zum "
+               text("Mit Gegenkonto wird daraus eine Umbuchung: Bei Ausgabe geht der Betrag vom Konto zum Gegenkonto, bei Einnahme kommt er vom Gegenkonto aufs Konto. Anzahl 0 = wiederholt sich bis zum "
                     "Ende des Zeitraums. Liegt das Datum in der Vergangenheit, wirkt der Umsatz ab heute."),
                entities(("input_text.finanzen_sim_szenario", "Szenario"), ("input_datetime.finanzen_buchung_datum", "Datum"),
                         ("input_select.finanzen_buchung_art", "Art"), ("input_number.finanzen_buchung_betrag", "Betrag"),

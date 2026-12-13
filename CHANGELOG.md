@@ -1,5 +1,14 @@
 # Änderungen
 
+## Dezember 2026 (Simulator: Einnahme mit Gegenkonto kehrt die Richtung um)
+
+- **Fehler behoben:** Ein simulierter Umsatz mit Gegenkonto wurde immer als „Konto → Gegenkonto“ gebucht, auch wenn die Art „Einnahme“ gewählt war. Eine Einnahme von 184,68 € auf dem Girokonto mit Gegenkonto „Anschaffungen & Hobby“ senkte deshalb das Girokonto. Jetzt gilt: **Ausgabe** = Betrag geht vom Konto zum Gegenkonto, **Einnahme** = Betrag kommt vom Gegenkonto aufs Konto. Ohne Gegenkonto ändert sich nichts.
+- Hilfetexte im Reiter Simulator und in der Umsätze-Tabelle angepasst.
+- **Alte Posten:** Bereits angelegte Posten mit Art Einnahme und Gegenkonto sind mit dem falschen Vorzeichen gespeichert und rechnen weiter falsch. Löschen und neu anlegen.
+- Tests: `tests/test_sim.py`.
+
+**Beim Update beachten:** Vorher Datenbank sichern. `finanzen/finanzen_sim.py` nach `/config/finanzen/`, danach `pyscript.reload` mit `global_ctx: "*"` (das Modul wird beim Laden von pyscript zwischengespeichert). Dashboard neu bauen bzw. `dashboard/finanzen-dashboard.yaml` einspielen, damit der Hinweistext stimmt.
+
 ## Dezember 2026 (Abgleich: Vormerkung mit Cent-Abweichung und Händler-Präfix)
 
 - **Doppelzählung behoben:** Eine einmalige Vormerkung („Philips Hue Webstore“ −14,95 €) blieb stehen, obwohl die Bankbuchung („VISA PHILIPS HUE WEBSTORE“ −14,94 €) schon da war, weil der Abgleich bei Einmaligen den exakt gleichen Betrag verlangte. Die Vormerkung minderte den Stand in Tagesvorschau und Simulator ein zweites Mal.

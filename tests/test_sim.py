@@ -86,5 +86,17 @@ s.GIRO = "gibtsnicht"
 abzug, reste = s.budgets_einrechnen(con, Kern(), voll(), H, E)
 pruefe("anderer Kontoname: erstes Konto vom Typ giro", reste.get("2027-01") == 290.0, reste)
 
+# Richtung bei Gegenkonto: Ausgabe Konto -> Gegenkonto, Einnahme Gegenkonto -> Konto (Fix 13.12.2026)
+con2 = db()
+con2.execute("INSERT INTO konten (id, name, typ) VALUES ('tg', 'Tagesgeld', 'tagesgeld')")
+for art, erwartet in (("Ausgabe", -100.0), ("Einnahme", 100.0)):
+    r = s.posten_anlegen(con2, "T", "Giro", "2026-12-14", 100, art, None, "einmalig", "Tagesgeld", 0)
+    b = con2.execute("SELECT betrag, konto_id, gegen_id FROM sim_posten WHERE id=?", (r["id"],)).fetchone()
+    pruefe(f"Gegenkonto, Art {art}: Betrag auf dem Konto {erwartet:+.0f}", b["betrag"] == erwartet and b["gegen_id"] == "tg", dict(b))
+r = s.posten_anlegen(con2, "T", "Giro", "2026-12-14", 50, "Einnahme", None, "einmalig", None, 0)
+pruefe("ohne Gegenkonto: Einnahme positiv", con2.execute("SELECT betrag FROM sim_posten WHERE id=?", (r["id"],)).fetchone()[0] == 50.0)
+r = s.posten_anlegen(con2, "T", "Giro", "2026-12-14", 50, "Ausgabe", None, "einmalig", None, 0)
+pruefe("ohne Gegenkonto: Ausgabe negativ", con2.execute("SELECT betrag FROM sim_posten WHERE id=?", (r["id"],)).fetchone()[0] == -50.0)
+
 print(f"FEHLER: {FEHLER}")
 sys.exit(1 if FEHLER else 0)

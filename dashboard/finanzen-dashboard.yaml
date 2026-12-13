@@ -1027,7 +1027,7 @@ views:
       icon: mdi:plus-circle-outline
     - type: markdown
       text_only: true
-      content: Mit Gegenkonto wird daraus eine Umbuchung (Betrag geht vom Konto zum Gegenkonto). Anzahl 0 = wiederholt sich bis zum Ende des Zeitraums.
+      content: Mit Gegenkonto wird daraus eine Umbuchung: Bei Ausgabe geht der Betrag vom Konto zum Gegenkonto, bei Einnahme kommt er vom Gegenkonto aufs Konto. Anzahl 0 = wiederholt sich bis zum Ende des Zeitraums.
         Liegt das Datum in der Vergangenheit, wirkt der Umsatz ab heute.
     - type: entities
       state_color: false

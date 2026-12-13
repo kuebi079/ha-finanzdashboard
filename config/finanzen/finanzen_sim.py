@@ -86,7 +86,7 @@ def _konto_id(con, wert):
 # --------------------------------------------------------------------------- Pflege
 def posten_anlegen(con, szenario, konto, datum, betrag, art="Ausgabe", text=None, wiederholung="einmalig",
                    gegenkonto=None, anzahl=0):
-    """Neuer simulierter Umsatz. Mit Gegenkonto: Umbuchung von konto nach gegenkonto (Betrag immer positiv eingeben)."""
+    """Neuer simulierter Umsatz. Mit Gegenkonto: Umbuchung von konto nach gegenkonto (Betrag immer positiv eingeben; Art Einnahme kehrt die Richtung um)."""
     einrichten(con)
     szenario = (szenario or "").strip() or STANDARD_SZENARIO
     konto_id = _konto_id(con, konto)
@@ -105,8 +105,9 @@ def posten_anlegen(con, szenario, konto, datum, betrag, art="Ausgabe", text=None
     rhythmus = WIEDERHOLUNGEN.get(str(wiederholung or "einmalig").strip().lower(), None)
     if rhythmus is None:
         raise SimFehler(f"Unbekannte Wiederholung: {wiederholung}")
-    # Ausgabe = negativ; bei Umbuchung geht immer Geld vom Konto zum Gegenkonto
-    if gegen_id or art != "Einnahme":
+    # Ausgabe = negativ, Einnahme = positiv. Mit Gegenkonto (Umbuchung): Ausgabe = Geld geht vom Konto zum Gegenkonto,
+    # Einnahme = Geld kommt vom Gegenkonto aufs Konto (Richtung kehrt sich um).
+    if art != "Einnahme":
         b = -b
     n = int(float(anzahl or 0))
     con.execute("INSERT OR IGNORE INTO sim_szenarien (name, aktiv) VALUES (?, 1)", (szenario,))
@@ -576,7 +577,7 @@ def seiten_aus(e, monate=12):
                 "zeilen": kz}
     aktion_opt = [{"v": "loeschen", "t": "Löschen"}]
     posten = {"tab": f"Umsätze ({len(e['posten'])})", "titel": f"Simulierte Umsätze: {len(e['posten'])}",
-              "hinweis": "Neue Umsätze oben im Formular eintragen. Ein Gegenkonto macht daraus eine Umbuchung. Nur Umsätze eingeschalteter "
+              "hinweis": "Neue Umsätze oben im Formular eintragen. Ein Gegenkonto macht daraus eine Umbuchung (Ausgabe: Konto → Gegenkonto, Einnahme: Gegenkonto → Konto). Nur Umsätze eingeschalteter "
                          "Szenarien wirken. Liegt das Datum in der Vergangenheit, wirkt der Umsatz ab heute. "
                          "Anzahl 0 = wiederholt sich bis zum Ende des Zeitraums.",
               "spalten": [
