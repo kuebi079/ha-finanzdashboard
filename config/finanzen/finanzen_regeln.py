@@ -6,6 +6,15 @@ class RegelFehler(ValueError):
     pass
 
 
+def _haupt_und_anzeige(con, kat_id):
+    """(Hauptkategorie, sichtbare Kategorie oder None); sichtbare Kategorien siehe finanzen_kat_neu."""
+    if not kat_id or "anzeige_id" not in [c[1] for c in con.execute("PRAGMA table_info(buchungen)")] \
+            or "haupt_id" not in [c[1] for c in con.execute("PRAGMA table_info(kategorien)")]:
+        return kat_id, None
+    r = con.execute("SELECT haupt_id FROM kategorien WHERE id=?", (kat_id,)).fetchone()
+    return (r[0], kat_id) if r and r[0] else (kat_id, None)
+
+
 def vorschlaege(con, anzahl=40):
     """Unkategorisierte Bankumsätze nach Gegenpartei gruppiert (häufigste zuerst)."""
     zeilen = con.execute(
@@ -48,10 +57,16 @@ def regeln_anwenden(con):
     gesetzt = 0
     for r in con.execute("SELECT * FROM regeln ORDER BY prioritaet, id").fetchall():
         muster = r["muster"].lower()
+        kat_r, anz_r = _haupt_und_anzeige(con, r["kategorie_id"])
+        if "anzeige_id" in r.keys() and r["anzeige_id"]:     # Regel mit eigener sichtbarer Kategorie
+            anz_r = r["anzeige_id"]
+        betrag_r = r["betrag"] if "betrag" in r.keys() else None   # optional: nur dieser Betrag (± 0,005)
         treffer = []
-        for b in con.execute("""SELECT id, konto_id, gegenpartei, verwendungszweck FROM buchungen
+        for b in con.execute("""SELECT id, konto_id, betrag, gegenpartei, verwendungszweck FROM buchungen
                                 WHERE quelle='bank' AND kategorie_id IS NULL""").fetchall():
             if r["konto_id"] and b["konto_id"] != r["konto_id"]:
+                continue
+            if betrag_r is not None and abs(abs(b["betrag"]) - betrag_r) > 0.005:
                 continue
             ziele = []
             if r["feld"] in ("gegenpartei", "beide"):
@@ -59,9 +74,11 @@ def regeln_anwenden(con):
             if r["feld"] in ("verwendungszweck", "beide"):
                 ziele.append((b["verwendungszweck"] or "").lower())
             if any(muster in z for z in ziele):
-                treffer.append((r["kategorie_id"], jetzt, b["id"]))
+                treffer.append((kat_r, jetzt, b["id"]))
         con.executemany("UPDATE buchungen SET kategorie_id=?, kategorie_quelle='regel', geaendert_am=? WHERE id=?",
                         treffer)
+        if anz_r and treffer:
+            con.executemany("UPDATE buchungen SET anzeige_id=? WHERE id=?", [(anz_r, t[2]) for t in treffer])
         gesetzt += len(treffer)
     con.commit()
     offen_n = con.execute("SELECT COUNT(*) FROM buchungen WHERE quelle='bank' AND kategorie_id IS NULL").fetchone()[0]

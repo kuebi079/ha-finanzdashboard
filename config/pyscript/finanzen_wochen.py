@@ -32,7 +32,7 @@ def _neu_rechnen():
     u = _w("uebersicht")
     state.set(SENSOR, u["seiten"][u["aktuell"]]["summe"]["budget"], new_attributes={
         "friendly_name": "Wochenbudget", "icon": "mdi:calendar-week", "unit_of_measurement": "€",
-        "seiten": u["seiten"], "aktuell": u["aktuell"], "monat": u["monat"], "berechnet": u["berechnet"]})
+        "seiten": u["seiten"], "aktuell": u["aktuell"], "monat": u["monat"], "extra": u.get("extra"), "berechnet": u["berechnet"]})
 
 
 @time_trigger("startup")

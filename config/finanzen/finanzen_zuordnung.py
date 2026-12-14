@@ -23,10 +23,8 @@ REGELN = [
     (PARTNER, -1, [1000], "Miete (GK)", "Gemeinschaftskonto", "Miete"),
     (EIGENE, -1, [150], "Rückstellungen sonstige Ausgaben", "Meine Rückstellungen", "Beispiel: Monatsrate"),
     (EIGENE, -1, [200], "Sparen + Anlegen", "Notgroschen", "Beispiel: Sparrate"),
-    # Überweisungen an Kreditkarten-/Zahlungsdienste: Ausgleich
-    ("paypal (europe)", -1, None, "Ausgleich", "(PayPal)", "Abbuchung/Ausgleich PayPal"),
-    ("american express", -1, None, "Ausgleich", "(Amex)", "Ausgleich Amex"),
-    ("klarna bank", -1, None, "Ausgleich", "(Klarna)", "Ausgleich Klarna"),
+    # Zahlungsdienste (PayPal, Klarna, Kreditkarten) bekommen keine Pauschalregel: Sie sind nur der Weg,
+    # kategorisiert wird nach dem Kauf (siehe finanzen_kat_neu.HAENDLER_REGELN).
 ]
 # Ausgleiche von Auslagen (reine Durchläufer): (Namensmuster, Vorzeichen oder None)
 DURCHLAEUFER = [(PARTNER, None)]
@@ -103,6 +101,7 @@ def anwenden(con):
         "SELECT id, datum, betrag, gegenpartei, verwendungszweck, kategorie_id, kategorie_quelle FROM buchungen "
         "WHERE konto_id=? AND quelle='bank' AND COALESCE(kategorie_quelle,'') <> 'manuell' ORDER BY datum, id",
         (GIRO,)).fetchall()
+    mit_anzeige = any(c[1] == "anzeige_id" for c in con.execute("PRAGMA table_info(buchungen)"))
     for b in zeilen:
         partei = (b["gegenpartei"] or "").lower()
         ziel_kat = None
@@ -126,6 +125,8 @@ def anwenden(con):
             continue
         con.execute("UPDATE buchungen SET kategorie_id=?, kategorie_quelle='zuordnung', geaendert_am=? WHERE id=?",
                     (ziel_kat, jetzt, b["id"]))
+        if mit_anzeige:                  # die Zuordnung gilt für die Hauptkategorie: eine frühere Anzeige fällt weg
+            con.execute("UPDATE buchungen SET anzeige_id=NULL WHERE id=?", (b["id"],))
         geaendert[ziel_kat] = geaendert.get(ziel_kat, 0) + 1
     con.commit()
     return {"geaendert": sum(geaendert.values()), "nach_kategorie": geaendert}

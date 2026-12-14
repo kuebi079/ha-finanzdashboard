@@ -158,11 +158,12 @@ def _alle_zeilen(con, heute):
     ende = "b.gegen_ende" if pr.hat_gegenkonto(con) else "NULL"
     teile, mit_teilen = _teile(con)
     teil_von = "b.teil_von" if mit_teilen else "NULL"
+    anz = "b.anzeige_id" if any(c[1] == "anzeige_id" for c in con.execute("PRAGMA table_info(buchungen)")) else "NULL"
     gruppen = {r["id"]: r["gruppe"] for r in con.execute("SELECT id, gruppe FROM kategorien")}
     rohzeilen = []
     for r in con.execute(
             f"""SELECT b.id, b.datum, k.name AS konto, b.betrag, b.gegenpartei, b.verwendungszweck,
-                      b.kategorie_id, b.quelle, {ende} AS ende, {teil_von} AS teil_von
+                      b.kategorie_id, {anz} AS anzeige, b.quelle, {ende} AS ende, {teil_von} AS teil_von
                FROM buchungen b JOIN konten k ON k.id=b.konto_id
                WHERE b.datum>=? ORDER BY b.datum DESC, b.id DESC""", (ab,)):
         if r["teil_von"] is not None:
@@ -178,7 +179,8 @@ def _alle_zeilen(con, heute):
         zeile = {
             "datum": _de(dt.date.fromisoformat(r["datum"])), "konto": r["konto"], "text": text,
             "art": "Bank" if r["quelle"] == "bank" else "Manuell", "betrag": r["betrag"],
-            "kat": r["kategorie_id"] or "", "_key": {"art": "buchung", "id": r["id"]}, "_c": "diff"}
+            "kat": r["anzeige"] or r["kategorie_id"] or "", "haupt": r["kategorie_id"] or "",
+            "_key": {"art": "buchung", "id": r["id"]}, "_c": "diff"}
         if mit_teilen and r["quelle"] == "bank":
             zeile["aufteilbar"] = bool(r["kategorie_id"]) and gruppen.get(r["kategorie_id"]) != "umbuchung"
             if t:
@@ -195,7 +197,11 @@ def uebersicht(con, heute=None):
     kategorien = con.execute(
         "SELECT id, name, gruppe FROM kategorien WHERE aktiv=1 ORDER BY gruppe, sortierung").fetchall()
     # g = Gruppe: App und Dashboard blenden damit Umbuchungs-Kategorien beim Aufteilen aus
-    opt = sorted(({"v": k["id"], "t": k["name"], "g": k["gruppe"]} for k in kategorien), key=lambda o: _sortname(o["t"]))
+    # w=1: steht unter „Weitere“ (kategorien.auswahl=0), die Karte zeigt sie erst nach „Weitere anzeigen …“
+    weitere = {r[0] for r in con.execute("SELECT id FROM kategorien WHERE auswahl=0")} \
+        if any(c[1] == "auswahl" for c in con.execute("PRAGMA table_info(kategorien)")) else set()
+    opt = sorted(({"v": k["id"], "t": k["name"], "g": k["gruppe"], **({"w": 1} if k["id"] in weitere else {})}
+                  for k in kategorien), key=lambda o: _sortname(o["t"]))
     zeilen = _alle_zeilen(con, heute)
     spalten = [
         {"k": "datum", "t": "Datum", "w": "name", "fmt": "text"},
@@ -226,7 +232,7 @@ def uebersicht(con, heute=None):
             if anteil:
                 summe = round(sum(anteil), 2)
                 rows.append(dict(z, betrag=-summe if z["betrag"] < 0 else summe))
-            elif z["kat"] == k["id"]:
+            elif z["kat"] == k["id"] or z.get("haupt") == k["id"]:   # Hauptkategorie zeigt auch ihre sichtbaren Unterkategorien
                 rows.append(z)
         if rows:
             seiten.append(seite(GRUPPEN.get(k["gruppe"], k["gruppe"]), k["name"], k["name"], rows, LIMIT_KATEGORIE))
@@ -246,6 +252,10 @@ def kategorie_setzen(con, art, id, kategorie):
     if art == "geplant":
         if not con.execute("SELECT 1 FROM geplant WHERE id=?", (id,)).fetchone():
             raise UmsatzFehler(f"Geplanter Eintrag {id} existiert nicht")
+        try:    # sichtbare Kategorie -> Hauptkategorie (Plan und Abgleich rechnen mit der Hauptkategorie)
+            kategorie = _lade("finanzen_kat_neu.py", "finanzen_kat_neu_umsaetze").haupt_von(con, kategorie)[0] or ""
+        except Exception:
+            pass
         con.execute("UPDATE geplant SET kategorie_id=? WHERE id=?", (kategorie or None, id))
         con.commit()
         return {"art": art, "id": id, "kategorie": kategorie}

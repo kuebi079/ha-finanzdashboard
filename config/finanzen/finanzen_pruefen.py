@@ -66,13 +66,14 @@ def _zeilen(con, where, limit):
     out = []
     namen = konten_namen(con)
     ende = "b.gegen_ende" if hat_gegenkonto(con) else "NULL"
+    anz = "b.anzeige_id" if any(c[1] == "anzeige_id" for c in con.execute("PRAGMA table_info(buchungen)")) else "NULL"
     for r in con.execute(
             f"""SELECT b.id, b.datum, k.name AS konto, b.betrag, b.gegenpartei, b.verwendungszweck, b.kategorie_id,
-                       {ende} AS ende
+                       {anz} AS anzeige, {ende} AS ende
                 FROM buchungen b JOIN konten k ON k.id=b.konto_id WHERE {where}
                 ORDER BY b.datum DESC, b.id DESC LIMIT ?""", (limit,)):
         out.append({"datum": _datum(r["datum"]), "konto": r["konto"], "name": anzeige_name(r["gegenpartei"], r["ende"], namen),
-                    "zweck": _zweck(r["verwendungszweck"]), "betrag": r["betrag"], "kat": r["kategorie_id"] or "",
+                    "zweck": _zweck(r["verwendungszweck"]), "betrag": r["betrag"], "kat": r["anzeige"] or r["kategorie_id"] or "",
                     "_key": {"buchung_id": r["id"]}, "_c": "diff"})
     return out
 
@@ -82,8 +83,10 @@ def _anzahl(con, where):
 
 
 def uebersicht(con):
-    opt = sorted(({"v": r["id"], "t": r["name"]} for r in con.execute(
-        "SELECT id, name FROM kategorien WHERE aktiv=1")),
+    # w=1: unter „Weitere“ (kategorien.auswahl=0); die Karte zeigt sie erst nach „Weitere anzeigen …“
+    mit_auswahl = any(c[1] == "auswahl" for c in con.execute("PRAGMA table_info(kategorien)"))
+    opt = sorted(({"v": r["id"], "t": r["name"], **({"w": 1} if mit_auswahl and r["auswahl"] == 0 else {})}
+                  for r in con.execute(f"SELECT id, name{', auswahl' if mit_auswahl else ''} FROM kategorien WHERE aktiv=1")),
         key=lambda o: o["t"].lower().translate(str.maketrans({"ä": "a", "ö": "o", "ü": "u", "ß": "ss"})))
     spalten = [
         {"k": "datum", "t": "Datum", "w": "name", "fmt": "text"},

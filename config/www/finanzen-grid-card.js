@@ -13,7 +13,7 @@
  * Seite:  {titel, tab?, hinweis?, spalten?, dienst?, zeilen: [...], summe?: {...}}
  * Spalte: {k, t, fmt: text|eur|eur0|eurk|num|pct, edit?: bool, color?: "diff", extra?: {..}, w?: "8em", dienst?: "domain.service"}
  * Seite: grp? (Gruppe, z. B. Jahr) wird als zusätzliche Reiterzeile angeboten
- * Spalte mit select:true zeigt eine Auswahl (Optionen der Seite: optionen [{v,t}], sonst die der ersten Seite); Dienst bekommt {..._key, kategorie}
+ * Spalte mit select:true zeigt eine Auswahl (Optionen der Seite: optionen [{v,t,w?}]; w:1 = erst nach „Weitere anzeigen …“; sonst die der ersten Seite); Dienst bekommt {..._key, kategorie}
  *          txt:true kürzt lange Texte mit …; Karte: filter:true (Suchfeld), toggle:{key,label} (Haken, wird als Dienstparameter mitgeschickt)
  * Zeile:  {<k>: Wert, _key: {..}, _cls?: "summe"|"muted"|"zw", _e?: {<k>: false}, _f?: {<k>: true},
  *          _q?: {<k>: "manuell"|"erledigt"|"offen"} (Zellfarbe), _t?: {<k>: Tooltip}, _c?: "diff" (Vorzeichenfarbe)}
@@ -215,8 +215,12 @@ class FinanzenGridCard extends HTMLElement {
       const v = z[c.k];
       if (c.select) {
         const opts = s.optionen || (this._seiten[0] && this._seiten[0].optionen) || [];  // Seiten ohne eigene Optionen nutzen die der ersten
-        return `<td class="sel"><select data-r="${z._i}" data-c="${ci}"><option value="">– wählen –</option>${opts.map((o) =>
-          `<option value="${esc(o.v)}"${o.v === v ? " selected" : ""}>${esc(o.t)}</option>`).join("")}</select></td>`;
+        // Optionen mit w:1 („Weitere“) erscheinen erst nach „Weitere anzeigen …“ (oder wenn sie die aktuelle Wahl sind)
+        const mehr = !!this._weitere, hatWeitere = opts.some((o) => o.w);
+        const sicht = opts.filter((o) => !o.w || mehr || o.v === v);
+        return `<td class="sel"><select data-r="${z._i}" data-c="${ci}"><option value="">– wählen –</option>${sicht.map((o) =>
+          `<option value="${esc(o.v)}"${o.v === v ? " selected" : ""}>${esc(o.t)}</option>`).join("")}${
+          hatWeitere && !mehr ? '<option value="__weitere__">Weitere anzeigen …</option>' : ""}</select></td>`;
       }
       const bearbeitbar = c.edit && !(z._e && z._e[c.k] === false) && z._key && v !== undefined;
       const klassen = [];
@@ -316,6 +320,11 @@ class FinanzenGridCard extends HTMLElement {
   }
 
   async _waehlen(sel, seite, cols) {
+    if (sel.value === "__weitere__") {   // nur die Liste erweitern, nichts speichern
+      this._weitere = true;
+      this._render();
+      return;
+    }
     const z = seite.zeilen[Number(sel.dataset.r)];
     const c = cols[Number(sel.dataset.c)];
     const dienst = (c.dienst || seite.dienst || this._config.service || "").split(".");
@@ -332,6 +341,7 @@ class FinanzenGridCard extends HTMLElement {
       m.textContent = (err && err.message) || "Speichern fehlgeschlagen";
       return;
     }
+    this._weitere = false;   // nach der Wahl wieder die kurze Liste
     this._json = "";
   }
 

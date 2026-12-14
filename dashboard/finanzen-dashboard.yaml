@@ -731,7 +731,7 @@ views:
         align="left">Kategorie</th><th align="right">Plan</th><th align="right">Ist bisher</th><th align="right">Rest</th></tr>{% for z in m.zeilen
         %}<tr><td>{{ z.name }}</td><td align="right">{{ eur2(z.plan) }}</td><td align="right">{{ eur2(z.ist) }}</td><td align="right" style="color:var(--{{
         ''error'' if z.rest < 0 else ''success'' }}-color)">{{ eur2(z.rest) }}</td></tr>{% endfor %}<tr><td><b>Summe</b></td><td align="right"><b>{{
-        eur2(m.summe.plan) }}</b></td><td align="right"><b>{{ eur2(m.summe.ist) }}</b></td><td align="right"><b>{{ eur2(m.summe.rest) }}</b></td></tr></table>{%
+        eur2(m.summe.plan) }}</b></td><td align="right"><b>{{ eur2(m.summe.ist) }}</b></td><td align="right"><b>{{ eur2(m.summe.rest) }}</b></td></tr></table>{% set x = state_attr(''sensor.finanzen_wochen'', ''extra'') %}{% if x %}<br><table style="width:100%;border-collapse:collapse"><tr><th align="left">{{ x.name }}</th><th align="right">Plan</th><th align="right">Ist</th><th align="right">Rest</th></tr><tr><td>Diese Woche</td><td align="right">{{ eur2(x.woche.plan) }}</td><td align="right">{{ eur2(x.woche.ist) }}</td><td align="right">{{ eur2(x.woche.rest) }}</td></tr><tr><td>Monat</td><td align="right">{{ eur2(x.monat.plan) }}</td><td align="right">{{ eur2(x.monat.ist) }}</td><td align="right">{{ eur2(x.monat.rest) }}</td></tr></table>{% endif %}{%
         else %}Noch keine Daten.{% endif %}'
 - title: Prüfen
   path: pruefen

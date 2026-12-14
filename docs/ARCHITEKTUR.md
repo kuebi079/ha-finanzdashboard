@@ -28,7 +28,8 @@
 | `finanzen_tag.py` | Tagesvorschau: Serien erkennen, Tagessalden, Freitagssparen, Abgleich manueller Zukunftsbuchungen |
 | `finanzen_geplant.py` | geplante/vorgemerkte Umsätze (Tabelle `geplant`, Wiederholungen, Abgleich, Datum ändern) |
 | `finanzen_geplant_kat.py` | automatische Kategorie für geplante Einträge (Regeln, Stichworte) |
-| `finanzen_wochen.py` | Wochenbudget und Ist-Abgleich der variablen Ausgaben |
+| `finanzen_wochen.py` | Wochenbudget und Ist-Abgleich der variablen Ausgaben; dazu die Zeile „persönliches Budget“ (nur Anzeige, nicht im Wochenbudget) |
+| `finanzen_kat_neu.py` | sichtbare Kategorien auf Hauptkategorien abbilden (`anzeige_id`, `haupt_id`), Auswahlliste „Weitere“, Händlerregeln |
 | `finanzen_pruefen.py` | Umsätze ohne Kategorie, „Geprüft“, „Automatisch“, Kategorie zuordnen |
 | `finanzen_umsaetze.py` | Umsatzliste nach Kategorien: Bank- und manuelle Umsätze der letzten 150 Tage plus alles Geplante bis zum Horizont (335 Tage): wiederkehrende Einträge bei jedem Termin, erkannte Serien, Gegenbuchungen; Kategorie ändern (Bank, manuell, geplant) |
 | `finanzen_regeln.py` | Kategorisierungsregeln für den Bankimport |

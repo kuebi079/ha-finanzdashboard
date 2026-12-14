@@ -177,6 +177,32 @@ def monat_uebersicht(con, heute, kats, cache):
                       "rest": round(sum(z["rest"] for z in zeilen), 2)}}
 
 
+EXTRA_ID = "persoenliches_budget"   # nur Anzeige, gehört nicht zum Wochenbudget
+
+
+def _summe_kat(con, kid, von, bis):
+    r = con.execute("SELECT SUM(betrag) FROM buchungen WHERE kategorie_id=? AND datum BETWEEN ? AND ?",
+                    (kid, von.isoformat(), bis.isoformat())).fetchone()
+    return round(-(r[0] or 0.0), 2)
+
+
+def persoenliches_budget(con, heute):
+    """Zeile persönliches Budget (Luxus, nicht Alltag): Plan/Ist der Woche und des Monats, nur zur Anzeige."""
+    name = con.execute("SELECT name FROM kategorien WHERE id=?", (EXTRA_ID,)).fetchone()
+    if not name:
+        return None
+    erster = heute.replace(day=1)
+    letzter = (erster + dt.timedelta(days=32)).replace(day=1) - dt.timedelta(days=1)
+    plan_m = (_kern_modul().plan_monat(con, heute.year, heute.month)[0].get(EXTRA_ID)) or 0.0
+    montag = _montag(heute)
+    ist_w = _summe_kat(con, EXTRA_ID, montag, montag + dt.timedelta(days=6))
+    ist_m = _summe_kat(con, EXTRA_ID, erster, letzter)
+    plan_w = plan_m / FAKTOR
+    return {"name": f"{name[0]} (nicht im Wochenbudget)",
+            "woche": {"plan": round(plan_w, 2), "ist": ist_w, "rest": round(plan_w - ist_w, 2)},
+            "monat": {"plan": round(plan_m, 2), "ist": ist_m, "rest": round(plan_m - ist_m, 2)}}
+
+
 def uebersicht(con, heute=None):
     _schema(con)
     heute = heute or dt.date.today()
@@ -187,6 +213,7 @@ def uebersicht(con, heute=None):
     seiten = [_woche(con, start + dt.timedelta(weeks=i), heute, kats, cache, datenstart)
               for i in range(WOCHEN_ZURUECK + WOCHEN_VOR + 1)]
     return {"seiten": seiten, "aktuell": WOCHEN_ZURUECK, "monat": monat_uebersicht(con, heute, kats, cache),
+            "extra": persoenliches_budget(con, heute),
             "berechnet": dt.datetime.now().replace(microsecond=0).isoformat(sep=" ")}
 
 

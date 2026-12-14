@@ -92,6 +92,20 @@ def _pruefe_konto(con, konto_id):
         raise FinanzFehler(f"Unbekanntes Konto: {konto_id}")
 
 
+def _haupt_und_anzeige(con, kat_id):
+    """(Hauptkategorie, Anzeige-Kategorie) zu einer gewählten Kategorie (siehe finanzen_kat_neu).
+    Anzeige = None: es gilt die Hauptkategorie selbst; Anzeige = False: die Spalten gibt es noch nicht."""
+    if not kat_id:
+        return kat_id, None
+    if "anzeige_id" not in [r[1] for r in con.execute("PRAGMA table_info(buchungen)")] \
+            or "haupt_id" not in [r[1] for r in con.execute("PRAGMA table_info(kategorien)")]:
+        return kat_id, False
+    r = con.execute("SELECT haupt_id FROM kategorien WHERE id=?", (kat_id,)).fetchone()
+    if r and r[0]:
+        return r[0], kat_id
+    return kat_id, None
+
+
 def _pruefe_kategorie(con, kategorie_id):
     if kategorie_id and not con.execute("SELECT 1 FROM kategorien WHERE id=?", (kategorie_id,)).fetchone():
         raise FinanzFehler(f"Unbekannte Kategorie: {kategorie_id}")
@@ -236,6 +250,7 @@ def buchung_anlegen(con, datum, konto, betrag, kategorie=None, gegenpartei=None,
     """art: 'ausgabe' (Betrag wird negativ gebucht) oder 'einnahme'."""
     konto_id = _konto_id_aus_name(con, konto)
     kat = _kategorie_id_aus_name(con, kategorie)
+    kat, anzeige = _haupt_und_anzeige(con, kat)
     b = abs(_betrag(betrag))
     if b == 0:
         raise FinanzFehler("Betrag darf nicht 0 sein")
@@ -252,8 +267,11 @@ def buchung_anlegen(con, datum, konto, betrag, kategorie=None, gegenpartei=None,
     _protokoll(con, "buchung_anlegen", "buchungen", cur.lastrowid, None,
                {"datum": datum, "konto": konto_id, "betrag": b, "kategorie": kat})
     _virtuell_saldo(con, konto_id)
+    buchung_id = cur.lastrowid
+    if anzeige:
+        con.execute("UPDATE buchungen SET anzeige_id=? WHERE id=?", (anzeige, buchung_id))
     con.commit()
-    return cur.lastrowid
+    return buchung_id
 
 
 BUCHUNG_FELDER = ("datum", "konto_id", "betrag", "gegenpartei", "verwendungszweck",
@@ -272,6 +290,9 @@ def buchung_aendern(con, buchung_id, **felder):
             feld, wert = "konto_id", _konto_id_aus_name(con, wert)
         elif feld == "kategorie":
             feld, wert = "kategorie_id", _kategorie_id_aus_name(con, wert)
+            wert, anzeige = _haupt_und_anzeige(con, wert)
+            if anzeige is not False:
+                neu["anzeige_id"] = anzeige
         elif feld == "datum":
             wert = _datum(wert)
         elif feld == "betrag":
