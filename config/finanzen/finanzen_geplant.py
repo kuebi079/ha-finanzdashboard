@@ -288,7 +288,8 @@ def abgleichen(con, heute=None):
       1. exakter Betrag (alle Einträge),
       2. Empfänger: Einträge mit Stichwort (z. B. „octopus“) nehmen den Umsatz, dessen Gegenpartei/Verwendungszweck das Stichwort
          enthält, egal wie hoch der Betrag ist (schwankende Beträge); der Planbetrag bleibt in der Planung,
-      3. 3 % Toleranz für Wiederkehrende ohne Stichwort (Preisänderungen),
+      3. 3 % Toleranz für Wiederkehrende ohne Stichwort (Preisänderungen); hat der Eintrag eine Kategorie, darf die Buchung
+         keine andere Kategorie tragen (unzugeordnet ist erlaubt),
       4. Einmalige ohne exakten Treffer: Text der Vormerkung steckt in der Gegenpartei (Präfixe wie „VISA“ stören nicht) und der
          Betrag liegt innerhalb von TEXT_TOLERANZ_EUR / TEXT_TOLERANZ_PROZENT (Cent-Abweichung).
     Unter mehreren Treffern gewinnt der betragsnächste, bei Gleichstand der zeitlich nächste zum Termin."""
@@ -347,9 +348,12 @@ def abgleichen(con, heute=None):
                 and stichwort in _norm(f"{b['gegenpartei'] or ''} {b['verwendungszweck'] or ''}")]
         else:
             kandidaten = [b for b in con.execute(
-                """SELECT id, datum, betrag, gegenpartei FROM buchungen WHERE quelle='bank' AND konto_id=? AND datum BETWEEN ? AND ?
+                """SELECT id, datum, betrag, gegenpartei, kategorie_id FROM buchungen WHERE quelle='bank' AND konto_id=? AND datum BETWEEN ? AND ?
                    AND ABS(betrag-?)<=?""",
                 (konto, ab.isoformat(), bis.isoformat(), soll, toleranz)).fetchall() if b["id"] not in benutzt]
+            if modus == "toleranz" and g["kategorie_id"]:
+                # Nur gleiche oder noch fehlende Kategorie: sonst nimmt z. B. der ETF-Sparplan (265 €) die Kreditrate (263,56 €)
+                kandidaten = [b for b in kandidaten if not b["kategorie_id"] or b["kategorie_id"] == g["kategorie_id"]]
         # Kleingeld Plus: die Vormerkung nur gegen eine Kleingeld-Buchung, alle anderen Einträge nie gegen eine
         kg = _ist_kleingeld(g["text"])
         kandidaten = [b for b in kandidaten if _ist_kleingeld(b["gegenpartei"]) == kg]
