@@ -18,7 +18,7 @@ def lade():
 def db():
     con = sqlite3.connect(":memory:")
     con.row_factory = sqlite3.Row
-    con.execute("CREATE TABLE buchungen (id INTEGER PRIMARY KEY, konto_id TEXT, datum TEXT, betrag REAL, gegenpartei TEXT, verwendungszweck TEXT, quelle TEXT)")
+    con.execute("CREATE TABLE buchungen (id INTEGER PRIMARY KEY, konto_id TEXT, datum TEXT, betrag REAL, gegenpartei TEXT, verwendungszweck TEXT, quelle TEXT, kategorie_id TEXT)")
     return con
 
 
@@ -27,9 +27,9 @@ def plan(con, m, datum, betrag, text, w, empfaenger=None):
                 (datum, betrag, text, w, empfaenger))
 
 
-def buchung(con, datum, betrag, text="x", zweck=""):
-    con.execute("INSERT INTO buchungen (konto_id, datum, betrag, gegenpartei, verwendungszweck, quelle) VALUES ('giro',?,?,?,?, 'bank')",
-                (datum, betrag, text, zweck))
+def buchung(con, datum, betrag, text="x", zweck="", kat=None):
+    con.execute("INSERT INTO buchungen (konto_id, datum, betrag, gegenpartei, verwendungszweck, quelle, kategorie_id) VALUES ('giro',?,?,?,?, 'bank',?)",
+                (datum, betrag, text, zweck, kat))
 
 
 def test_exakter_betrag_gewinnt():
@@ -203,6 +203,22 @@ def test_text_abgleich_lehnt_ab():
     buchung(con, "2026-12-01", -14.94, "VISA PHILIPS HUE WEBSTORE")
     m.abgleichen(con, dt.date(2026, 12, 4))
     assert con.execute("SELECT COUNT(*) FROM geplant WHERE wiederholung=0").fetchone()[0] == 4
+
+
+def test_toleranz_nimmt_keine_buchung_anderer_kategorie():
+    """ETF-Sparplan 1 (265 €, Sparen + Anlegen) darf nicht die Targo-Rate (263,56 €, Kreditkategorie) als erledigt nehmen,
+    nur weil sie innerhalb von 3 % liegt. Ohne Kategorie an der Buchung (noch unzugeordnet) oder bei gleicher Kategorie gilt die Toleranz weiter."""
+    m = lade()
+    con = db()
+    m._tabelle(con)
+    ins = "INSERT INTO geplant (konto_id, datum, betrag, text, kategorie_id, erstellt_am, wiederholung) VALUES ('giro',?,?,?,?,'2026-12-01 00:00:00',1)"
+    con.execute(ins, ("2026-12-15", -265, "ETF-Sparplan 1", "sparen_und_anlegen"))
+    buchung(con, "2026-12-15", -263.56, "TARGOBANK AG", kat="targo_kredit")
+    m.abgleichen(con, dt.date(2026, 12, 15))
+    assert datum_von(con, "ETF-Sparplan 1") == "2026-12-15"
+    buchung(con, "2026-12-15", -264.0, "Broker", kat="sparen_und_anlegen")          # gleiche Kategorie: Toleranz greift
+    m.abgleichen(con, dt.date(2026, 12, 15))
+    assert datum_von(con, "ETF-Sparplan 1") == "2027-01-15"
 
 
 if __name__ == "__main__":
