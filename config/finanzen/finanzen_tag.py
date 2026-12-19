@@ -65,6 +65,15 @@ def _norm(text):
     return re.sub(r"[^a-z0-9]", "", (text or "").lower())
 
 
+def _bankkal():
+    """Bankkalender (Wochenende und Bankfeiertage rücken auf den nächsten Bankarbeitstag)."""
+    pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finanzen_bankkalender.py")
+    spec = importlib.util.spec_from_file_location("finanzen_bankkalender_tag", pfad)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _geplant_modul():
     pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finanzen_geplant.py")
     spec = importlib.util.spec_from_file_location("finanzen_geplant_tag", pfad)
@@ -341,8 +350,12 @@ def _naechste_vorkommen(serie, heute, ende):
     erste = letzte + dt.timedelta(days=-m) if m < 0 else _plus_monate(letzte, m, tag)
     if (heute - erste).days > max(10, 0.5 * takt):
         return []   # Serie ist offenbar ausgelaufen
+    bk = _bankkal()
     while True:
         d = letzte + dt.timedelta(days=k * -m) if m < 0 else _plus_monate(letzte, k * m, tag)
+        if d > ende:
+            break
+        d = bk.naechster_bankarbeitstag(d)   # Wochenende/Bankfeiertag: Bank bucht am nächsten Bankarbeitstag
         if d > ende:
             break
         if d >= heute:
@@ -459,7 +472,11 @@ def vorschau(con, heute=None):
                                 "a": "erwartet" if ueberfaellig else "serie", "i": s["id"]})
         # Zukunft: Freitagssparen (nur Girokonto)
         if k["id"] == FREITAG_KONTO:
+            bk = _bankkal()
             for d, betrag in _freitage(heute, ende):
+                d = bk.naechster_bankarbeitstag(d)   # Karfreitag, 25.12., 1.1.: Überweisung läuft am nächsten Bankarbeitstag
+                if d > ende:
+                    continue
                 if d == heute and any(p["a"] == "bank" and abs(p["b"] + betrag) < 0.001 for p in tage[d]):
                     continue
                 tage[d].append({"t": "Freitagssparen", "b": -float(betrag), "k": FREITAG_KATEGORIE, "a": "serie"})

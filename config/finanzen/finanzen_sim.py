@@ -176,18 +176,21 @@ def _plus_monate(d, n, tag):
     return dt.date(j, m, min(tag, calendar.monthrange(j, m)[1]))
 
 
-def _termine(p, heute, ende):
-    """Alle Termine eines Postens zwischen heute und ende (heute eingeschlossen)."""
+def _termine(p, heute, ende, bank=True):
+    """Alle Termine eines Postens zwischen heute und ende (heute eingeschlossen). bank: Wochenende und Bankfeiertage
+    rücken auf den nächsten Bankarbeitstag (nicht bei Bargeld)."""
     start = dt.date.fromisoformat(p["datum"])
+    schieben = _lade("finanzen_bankkalender.py", "finanzen_bankkalender_sim").naechster_bankarbeitstag if bank else (lambda x: x)
     if p["wiederholung"] == 0:
-        start = max(start, heute)   # liegt das Datum in der Vergangenheit, wirkt der Umsatz ab heute
+        start = max(schieben(start), heute)   # liegt das Datum in der Vergangenheit, wirkt der Umsatz ab heute
         return [start] if start <= ende else []
     out, k = [], 0
     while True:
-        d = _plus_monate(start, k * p["wiederholung"], start.day)
-        if d > ende or (p["anzahl"] and k >= p["anzahl"]):
+        nominal = _plus_monate(start, k * p["wiederholung"], start.day)
+        if nominal > ende or (p["anzahl"] and k >= p["anzahl"]):
             break
-        if d >= heute:
+        d = schieben(nominal)
+        if heute <= d <= ende:
             out.append(d)
         k += 1
     return out
@@ -500,9 +503,10 @@ def simulation(con, heute=None, tage=TAGE):
     index = {d: i for i, d in enumerate(liste)}
     delta = {kid: [0.0] * len(liste) for kid in basis}
     posten_zeilen, ohne_konto = [], []
+    bargeld = {r["id"] for r in con.execute("SELECT id FROM konten WHERE typ='bargeld'")}
     for p in con.execute("SELECT * FROM sim_posten ORDER BY szenario, datum, id"):
         aktiv = szenarien.get(p["szenario"], True)
-        termine = _termine(p, heute, ende)
+        termine = _termine(p, heute, ende, bank=p["konto_id"] not in bargeld)
         posten_zeilen.append((p, aktiv, termine))
         if not aktiv:
             continue

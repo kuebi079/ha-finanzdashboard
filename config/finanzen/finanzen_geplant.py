@@ -13,6 +13,8 @@ Abgleich sucht den echten Umsatz auf diesem Konto.
 """
 import calendar
 import datetime as dt
+import importlib.util
+import os
 import re
 import sqlite3
 
@@ -94,6 +96,15 @@ def _plus_monate(datum, n, tag=None):
     idx = datum.year * 12 + (datum.month - 1) + n
     j, m = idx // 12, idx % 12 + 1
     return dt.date(j, m, min(tag, calendar.monthrange(j, m)[1]))
+
+
+def _bankkal():
+    """Bankkalender (Wochenende und Bankfeiertage rücken auf den nächsten Bankarbeitstag)."""
+    pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finanzen_bankkalender.py")
+    spec = importlib.util.spec_from_file_location("finanzen_bankkalender_geplant", pfad)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def _jetzt():
@@ -282,7 +293,7 @@ def abgleichen(con, heute=None):
             ab = d - dt.timedelta(days=6)
         else:
             ab = max(d - dt.timedelta(days=3), _datum(g["erstellt_am"]) - dt.timedelta(days=1))
-        bis = max(d, heute) + dt.timedelta(days=3)
+        bis = max(_bankkal().naechster_bankarbeitstag(d), heute) + dt.timedelta(days=3)   # Bank bucht erst am Bankarbeitstag
         toleranz = abs(soll) * 0.03 + 0.01 if modus == "toleranz" else 0.005
         if modus == "text":
             if w or _ist_kleingeld(g["text"]):
@@ -387,10 +398,11 @@ def posten(con, konto_id, heute, ende=None):
     """Einträge eines Kontos: (wirksames Datum, Eintrag, vorgemerkt?); Wiederkehrende bis 'ende' vervielfacht."""
     _tabelle(con)
     ende = ende or heute + dt.timedelta(days=120)
+    bk = _bankkal()
     ergebnis = []
     for g in con.execute("SELECT * FROM geplant WHERE konto_id=? ORDER BY datum, id", (konto_id,)).fetchall():
         d = _datum(g["datum"])
-        ergebnis.append((max(d, heute), g, d <= heute))
+        ergebnis.append((max(bk.naechster_bankarbeitstag(d), heute), g, d <= heute))   # Wochenende/Feiertag: nächster Bankarbeitstag
         w = g["wiederholung"]
         if w:
             k = 1
@@ -398,7 +410,7 @@ def posten(con, konto_id, heute, ende=None):
                 n = _plus_monate(d, k * w, d.day)
                 if n > ende:
                     break
-                ergebnis.append((n, g, False))
+                ergebnis.append((bk.naechster_bankarbeitstag(n), g, False))
                 k += 1
     return ergebnis
 
@@ -413,11 +425,13 @@ def uebersicht(con, heute=None):
     heute = heute or dt.date.today()
     namen = {r["id"]: r["name"] for r in con.execute("SELECT id, name FROM konten")}
     zeilen = []
+    bk = _bankkal()
     gt, geteilt = _teile_aller(con)
     for g in con.execute("SELECT * FROM geplant ORDER BY datum, id").fetchall():
         d = _datum(g["datum"])
         status = "vorgemerkt" if d <= heute else "geplant"
-        zeilen.append({"datum": _de(d), "datum_iso": d.isoformat(), "text": g["text"], "konto": namen.get(g["konto_id"], g["konto_id"]),
+        bank = bk.naechster_bankarbeitstag(d)
+        zeilen.append({"datum": _de(d) if bank == d else f"{_de(d)} → {_de(bank)}", "datum_iso": d.isoformat(), "text": g["text"], "konto": namen.get(g["konto_id"], g["konto_id"]),
                        "status": status if not g["wiederholung"] else WIEDERHOLUNG_TEXT.get(g["wiederholung"], status),
                        "betrag": g["betrag"], "kopie": True, "_key": {"id": g["id"]}, "empfaenger": g["empfaenger"] or "",
                        "kat": g["kategorie_id"] or "", "aufteilbar": bool(gt and gt.aufteilbar(con, g)),

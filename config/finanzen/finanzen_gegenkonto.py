@@ -3,8 +3,8 @@
 Ablage in HA: /config/finanzen/finanzen_gegenkonto.py   ·   Dienste: /config/pyscript/finanzen_gegenkonto.py
 
 1. Bargeld einbuchen (Herkunft Girokonto): Zugang auf dem Bargeldkonto als Umbuchung (zählt nicht in Statistik;
-   Bargeldbuchungen zählen ohnehin nie in E&A) plus Vormerkung „Bargeldauszahlung“ auf dem Girokonto 2 Werktage
-   später. Die Abhebung behält auf dem Girokonto ihre Kategorie (Bargeld) und zählt so weiter in E&A.
+   Bargeldbuchungen zählen ohnehin nie in E&A) plus Vormerkung „Bargeldauszahlung“ auf dem Girokonto 2 Bankarbeitstage
+   später (Wochenende und Bankfeiertage übersprungen, siehe finanzen_bankkalender.py). Die Abhebung behält auf dem Girokonto ihre Kategorie (Bargeld) und zählt so weiter in E&A.
    Steht die Abhebung schon auf dem Girokonto, wird nichts vorgemerkt (der Abgleich fände sie nicht mehr).
 2. Kreditkarte (Stand wird von Hand gesetzt): Kommt die Abrechnung vom Girokonto, steigt der Kartenstand um genau
    diesen Betrag. Jede Abbuchung zählt nur einmal; wurde der Stand ab dem Abbuchungstag schon selbst gesetzt,
@@ -69,13 +69,18 @@ def _betrag(wert):
 
 
 def werktage_plus(datum, n):
-    """Datum plus n Werktage (Mo–Fr, Feiertage zählen als Werktag)."""
-    d = datum
-    while n > 0:
-        d += dt.timedelta(days=1)
-        if d.weekday() < 5:
-            n -= 1
-    return d
+    """Datum plus n Bankarbeitstage (Mo–Fr ohne Bankfeiertage), das Ergebnis ist selbst ein Bankarbeitstag."""
+    bk = _bankkal()
+    return bk.naechster_bankarbeitstag(bk.bankarbeitstage_plus(datum, n))
+
+
+def _bankkal():
+    """Bankkalender (Wochenende und Bankfeiertage rücken auf den nächsten Bankarbeitstag)."""
+    pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finanzen_bankkalender.py")
+    spec = importlib.util.spec_from_file_location("finanzen_bankkalender_gegenkonto", pfad)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def _geplant_teile():
