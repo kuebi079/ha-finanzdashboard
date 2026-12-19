@@ -74,13 +74,18 @@ def werktage_plus(datum, n):
     return bk.naechster_bankarbeitstag(bk.bankarbeitstage_plus(datum, n))
 
 
+_BANKKAL = []
+
+
 def _bankkal():
     """Bankkalender (Wochenende und Bankfeiertage rücken auf den nächsten Bankarbeitstag)."""
-    pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finanzen_bankkalender.py")
-    spec = importlib.util.spec_from_file_location("finanzen_bankkalender_gegenkonto", pfad)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    if not _BANKKAL:   # einmal laden, nicht bei jedem Aufruf
+        pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finanzen_bankkalender.py")
+        spec = importlib.util.spec_from_file_location("finanzen_bankkalender_gegenkonto", pfad)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _BANKKAL.append(mod)
+    return _BANKKAL[0]
 
 
 def _geplant_teile():

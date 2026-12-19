@@ -65,13 +65,18 @@ def _norm(text):
     return re.sub(r"[^a-z0-9]", "", (text or "").lower())
 
 
+_BANKKAL = []
+
+
 def _bankkal():
     """Bankkalender (Wochenende und Bankfeiertage rücken auf den nächsten Bankarbeitstag)."""
-    pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finanzen_bankkalender.py")
-    spec = importlib.util.spec_from_file_location("finanzen_bankkalender_tag", pfad)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    if not _BANKKAL:   # einmal laden, nicht bei jedem Aufruf
+        pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finanzen_bankkalender.py")
+        spec = importlib.util.spec_from_file_location("finanzen_bankkalender_tag", pfad)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _BANKKAL.append(mod)
+    return _BANKKAL[0]
 
 
 def _geplant_modul():

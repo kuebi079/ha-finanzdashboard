@@ -61,6 +61,15 @@ def _lade(datei, name):
     return mod
 
 
+_BANKKAL = []
+
+
+def _bankkal():
+    if not _BANKKAL:   # einmal laden, nicht bei jedem Aufruf
+        _BANKKAL.append(_lade("finanzen_bankkalender.py", "finanzen_bankkalender_sim"))
+    return _BANKKAL[0]
+
+
 def _jetzt():
     return dt.datetime.now().replace(microsecond=0).isoformat(sep=" ")
 
@@ -180,7 +189,7 @@ def _termine(p, heute, ende, bank=True):
     """Alle Termine eines Postens zwischen heute und ende (heute eingeschlossen). bank: Wochenende und Bankfeiertage
     rücken auf den nächsten Bankarbeitstag (nicht bei Bargeld)."""
     start = dt.date.fromisoformat(p["datum"])
-    schieben = _lade("finanzen_bankkalender.py", "finanzen_bankkalender_sim").naechster_bankarbeitstag if bank else (lambda x: x)
+    schieben = _bankkal().naechster_bankarbeitstag if bank else (lambda x: x)
     if p["wiederholung"] == 0:
         start = max(schieben(start), heute)   # liegt das Datum in der Vergangenheit, wirkt der Umsatz ab heute
         return [start] if start <= ende else []
