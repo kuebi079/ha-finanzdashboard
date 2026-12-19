@@ -57,6 +57,14 @@ pruefe("Grund leer an Werktag", bk.grund(D("2026-12-22")) == "")
 pruefe("Gegenkonto: Mi 23.12. + 2 = Mo 28.12.", g.werktage_plus(D("2026-12-23"), 2) == D("2026-12-28"))
 pruefe("Gegenkonto: Do 24.12. + 2 = Di 29.12.", g.werktage_plus(D("2026-12-24"), 2) == D("2026-12-29"))
 
+# --- Gegenkonto ohne Kalenderdatei: Rückfall auf Mo–Fr statt Fehler
+_alt = g._bankkal
+def _fehlt():
+    raise FileNotFoundError("finanzen_bankkalender.py")
+g._bankkal = _fehlt
+pruefe("Gegenkonto ohne Kalenderdatei: Fr + 2 = Di", g.werktage_plus(D("2026-11-27"), 2) == D("2026-12-01"))
+g._bankkal = _alt
+
 # --- Geplant: posten() zeigt wirksames Datum, gespeichert bleibt das Wunschdatum
 con = sqlite3.connect(":memory:")
 con.row_factory = sqlite3.Row

@@ -70,7 +70,17 @@ def _betrag(wert):
 
 def werktage_plus(datum, n):
     """Datum plus n Bankarbeitstage (Mo–Fr ohne Bankfeiertage), das Ergebnis ist selbst ein Bankarbeitstag."""
-    bk = _bankkal()
+    try:
+        bk = _bankkal()
+    except (OSError, SyntaxError, ImportError):   # Datei fehlt oder ist kaputt: wie früher nur Mo–Fr, Einbuchen soll nicht scheitern
+        d = datum
+        while n > 0:
+            d += dt.timedelta(days=1)
+            if d.weekday() < 5:
+                n -= 1
+        while d.weekday() >= 5:
+            d += dt.timedelta(days=1)
+        return d
     return bk.naechster_bankarbeitstag(bk.bankarbeitstage_plus(datum, n))
 
 
