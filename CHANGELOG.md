@@ -1,5 +1,15 @@
 # Änderungen
 
+## Dezember 2026 (Bankkalender: Buchungen am nächsten Bankarbeitstag)
+
+- **Automatik:** Fällt eine Vormerkung, eine Serie, ein Simulator-Posten oder das Freitagssparen auf ein Wochenende oder einen Bankfeiertag, rechnen Tagesvorschau, Kontoverlauf, Simulator und der Abgleich mit dem nächsten Bankarbeitstag. Das eingegebene Wunschdatum bleibt gespeichert (Folgetermine einer Serie laufen weiter vom Wunschtag); nur das wirksame Datum rückt.
+- **Bankkalender Deutschland:** Neues Modul `finanzen_bankkalender.py` nach dem TARGET-Kalender der EZB, der für SEPA-Zahlungen in Deutschland gilt: Samstag, Sonntag, Neujahr, Karfreitag, Ostermontag, 1. Mai, 25. und 26. Dezember. Heiligabend, Silvester und Landesfeiertage (3.10., Himmelfahrt, Pfingstmontag, Fronleichnam) sind Bankarbeitstage. `AUS = True` schaltet die Automatik ab.
+- **Anzeige:** In „Geplant & vorgemerkt“ steht bei verschobenen Einträgen z. B. „Sa 26.12. → Mo 28.12.“. Das 📅-Datum bleibt das Wunschdatum.
+- **Weiteres:** „Bargeld einbuchen“ merkt die Abhebung 2 Bankarbeitstage später vor (bisher 2 Werktage, Feiertage zählten mit). Der Abgleich sucht den Umsatz bis 3 Tage nach dem Bankarbeitstag. Bargeld-Posten im Simulator werden nicht verschoben.
+- **Gilt für beide Dashboards und die App:** Die Rechnung steckt im Backend (`finanzen_geplant.py`, `finanzen_tag.py`, `finanzen_sim.py`, `finanzen_gegenkonto.py`); App und Dashboards lesen nur die Ergebnisse. Test: `tests/test_bankkalender.py`.
+
+**Beim Update beachten:** Vorher Datenbank sichern. Neu `finanzen/finanzen_bankkalender.py` sowie die geänderten `finanzen_geplant.py`, `finanzen_tag.py`, `finanzen_sim.py`, `finanzen_gegenkonto.py` nach `/config/finanzen/` kopieren, die Pyscript-Dateien `finanzen_geplant.py`, `finanzen_tag.py`, `finanzen_sim.py` und `finanzen_gegenkonto.py` einmal ändern (z. B. Kommentar), `pyscript.reload` mit `global_ctx: "*"`, danach `pyscript.finanzen_aktualisieren`.
+
 ## Dezember 2026 (Kategorien: sichtbare Kategorien, „Weitere“, Wochen-Zeile)
 
 - **Sichtbare Kategorien auf Hauptkategorien:** Zur Auswahl stehen verständliche Kategorien (z. B. „Abos“, „Shopping“), im Hintergrund rechnen Plan, E&A, Fachtabellen, Wochen, Simulator und Statistik weiter mit der Hauptkategorie. `buchungen.kategorie_id` bleibt die Hauptkategorie, neu ist `buchungen.anzeige_id` (die gewählte Kategorie); `kategorien.haupt_id` ordnet zu. Die Listen *Prüfen* und *Umsätze* zeigen die gewählte Kategorie, die Seite einer Hauptkategorie zeigt auch ihre sichtbaren Unterkategorien. Neues Modul `finanzen_kat_neu.py` mit Dienst `finanzen_kat_einrichten` (Standard nur prüfen, idempotent, Umstellung bestehender Buchungen erst ab `AB_DATUM`).
