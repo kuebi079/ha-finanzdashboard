@@ -38,7 +38,7 @@ def db():
     return con
 
 
-def vormerkung(con, betrag=-94.73, text="Globus", kat="lebensmittel", datum="2026-12-10"):
+def vormerkung(con, betrag=-83.60, text="Globus", kat="lebensmittel", datum="2026-12-10"):
     return con.execute("INSERT INTO geplant (konto_id, datum, betrag, text, kategorie_id, erstellt_am) VALUES ('giro',?,?,?,?,?)",
                        (datum, betrag, text, kat, "2026-12-09 10:00:00")).lastrowid
 
@@ -46,11 +46,11 @@ def vormerkung(con, betrag=-94.73, text="Globus", kat="lebensmittel", datum="202
 con = db()
 g = vormerkung(con)
 r = t.abtrennen(con, g, "50", "bargeld")
-pruefe("Teil 50 Bargeld + Rest 44,73", [(x["kat"], x["betrag"]) for x in r["teile"]] == [("bargeld", 50.0), ("lebensmittel", 44.73)], r)
-pruefe("Vormerkung bleibt ganz", con.execute("SELECT betrag FROM geplant WHERE id=?", (g,)).fetchone()[0] == -94.73)
+pruefe("Teil 50 Bargeld + Rest 33,60", [(x["kat"], x["betrag"]) for x in r["teile"]] == [("bargeld", 50.0), ("lebensmittel", 33.60)], r)
+pruefe("Vormerkung bleibt ganz", con.execute("SELECT betrag FROM geplant WHERE id=?", (g,)).fetchone()[0] == -83.60)
 pruefe("alle() kennt die Aufteilung", g in t.alle(con))
 
-for bad, kat in (("94,73", "bargeld"), ("0", "bargeld"), ("5", "umbuchung"), ("5", "gehalt"), ("5", "nixda"), ("5", "lebensmittel")):
+for bad, kat in (("83,60", "bargeld"), ("0", "bargeld"), ("5", "umbuchung"), ("5", "gehalt"), ("5", "nixda"), ("5", "lebensmittel")):
     try:
         t.abtrennen(con, g, bad, kat)
         pruefe(f"Fehler bei {bad}/{kat}", False)
@@ -84,11 +84,11 @@ g = vormerkung(con)
 t.abtrennen(con, g, "50", "bargeld")
 con.execute("DELETE FROM geplant WHERE id=?", (g,))      # der Abgleich hat sie entfernt
 bid = con.execute("""INSERT INTO buchungen (datum, konto_id, betrag, gegenpartei, kategorie_id, quelle, bank_tx_id)
-                     VALUES ('2026-12-11','giro',-94.73,'GLOBUS','lebensmittel','bank','x1')""").lastrowid
+                     VALUES ('2026-12-11','giro',-83.60,'GLOBUS','lebensmittel','bank','x1')""").lastrowid
 con.commit()
 erg = t.abarbeiten(con, dt.date(2026, 12, 12))
 s = {r[0]: round(r[1], 2) for r in con.execute("SELECT kategorie_id, SUM(betrag) FROM buchungen GROUP BY kategorie_id")}
-pruefe("abarbeiten: Bankumsatz aufgeteilt", erg and erg[0]["ergebnis"] == "aufgeteilt" and s.get("bargeld") == -50.0 and s.get("lebensmittel") == -44.73, (erg, s))
+pruefe("abarbeiten: Bankumsatz aufgeteilt", erg and erg[0]["ergebnis"] == "aufgeteilt" and s.get("bargeld") == -50.0 and s.get("lebensmittel") == -33.60, (erg, s))
 erg2 = t.abarbeiten(con, dt.date(2026, 12, 12))
 pruefe("abarbeiten ist einmalig", erg2 == [])
 
@@ -98,7 +98,7 @@ g = vormerkung(con)
 t.abtrennen(con, g, "50", "bargeld")
 con.execute("DELETE FROM geplant WHERE id=?", (g,))
 con.execute("""INSERT INTO buchungen (datum, konto_id, betrag, gegenpartei, kategorie_id, quelle, bank_tx_id)
-               VALUES ('2026-12-11','giro',-94.73,'GLOBUS',NULL,'bank','x2')""")
+               VALUES ('2026-12-11','giro',-83.60,'GLOBUS',NULL,'bank','x2')""")
 con.commit()
 erg = t.abarbeiten(con, dt.date(2026, 12, 12))
 pruefe("ohne Kategorie: wartet", erg and erg[0]["ergebnis"] == "wartet", erg)

@@ -1,4 +1,4 @@
-"""Finanzen: „Aufteilen“ bei Vormerkungen (z. B. Einkauf 94,73 € = 44,73 € Lebensmittel + 50,00 € Bargeld an der Kasse).
+"""Finanzen: „Aufteilen“ bei Vormerkungen (z. B. Einkauf 83,60 € = 33,60 € Lebensmittel + 50,00 € Bargeld an der Kasse).
 
 Ablage in HA: /config/finanzen/finanzen_geplant_teile.py   ·   Dienste: /config/pyscript/finanzen_geplant_teile.py
 

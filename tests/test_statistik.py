@@ -320,12 +320,12 @@ def test_umsaetze_neueste_zuerst_mit_zweck_und_konto(con):
 
 
 def test_umsaetze_zweck_zeigt_nur_verwendungszweck_der_bank(con):
-    roh = "mandatereference:7wr+tC,creditorid:DE94ZZZ00000561653,remittanceinformation:028-4654924 AMZN Mktp DE 5CC35"
+    roh = "mandatereference:abc123,creditorid:DE00ZZZ00000000000,remittanceinformation:000-0000000 AMZN Mktp DE XXXXX"
     buche(con, "2026-11-03", -5.0, "Bäcker A", zweck=roh)
     buche(con, "2026-11-04", -5.0, "Bäcker A", zweck="Brötchen " + "x" * 300)
     buche(con, "2026-11-05", -5.0, "Bäcker A", zweck=None)
     z = {r["datum"]: r["verwendungszweck"] for r in umsaetze(con, None, "2026-11-01", "2026-11-30")["zeilen"]}
-    assert z["2026-11-03"] == "028-4654924 AMZN Mktp DE 5CC35"
+    assert z["2026-11-03"] == "000-0000000 AMZN Mktp DE XXXXX"
     assert len(z["2026-11-04"]) == 160 and z["2026-11-04"].endswith("…")
     assert z["2026-11-05"] == ""
 
@@ -585,11 +585,11 @@ def test_haendler_haeufigste_zuerst_nur_ausgaben_der_letzten_12_monate(con):
 
 
 def test_haendler_schreibweisen_zaehlen_zusammen_haeufigste_wird_angezeigt(con):
-    buche(con, "2026-11-02", -5.0, "BÄCKER EIFLER")
-    buche(con, "2026-11-03", -5.0, "Bäcker  Eifler")
-    buche(con, "2026-11-04", -5.0, "Bäcker  Eifler")
+    buche(con, "2026-11-02", -5.0, "BÄCKEREI MUSTER")
+    buche(con, "2026-11-03", -5.0, "Bäckerei  Muster")
+    buche(con, "2026-11-04", -5.0, "Bäckerei  Muster")
     h = fs.haendler(con, heute=D(2026, 11, 23))
-    assert h == [{"name": "Bäcker Eifler", "anzahl": 3, "zuletzt": "2026-11-04"}]
+    assert h == [{"name": "Bäckerei Muster", "anzahl": 3, "zuletzt": "2026-11-04"}]
 
 
 def test_haendler_ausschluss_filtert_eigene_ueberweisungen(con, monkeypatch):
