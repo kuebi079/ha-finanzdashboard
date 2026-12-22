@@ -62,6 +62,12 @@ pruefe("Folgemonat: voller Plan", reste["2027-01"] == 500.0, reste)
 pruefe("Abzüge ergeben die Reste (negativ)", round(sum(abzug.values()), 2) == -850.0, abzug)
 pruefe("laufender Monat: nur künftige Tage", sorted(d for d in abzug if d < "2027") == ["2026-12-08", "2026-12-15", "2026-12-22"], abzug)
 
+s.BUDGET_AB_FOLGEMONAT = True   # 14.12.2026: laufender Monat ohne Budget-Abzug, Folgemonate voll
+abzug, reste = s.budgets_einrechnen(con, Kern(), voll(), H, E)
+pruefe("ab Folgemonat: laufender Monat ohne Abzug", "2026-12" not in reste and not [d for d in abzug if d < "2027"], (reste, abzug))
+pruefe("ab Folgemonat: Folgemonat voller Plan", reste["2027-01"] == 500.0 and round(sum(abzug.values()), 2) == -500.0, (reste, abzug))
+s.BUDGET_AB_FOLGEMONAT = False
+
 abzug, reste = s.budgets_einrechnen(con, Kern(), voll([("2027-01-05", -120.0, "Essen", "geplant", "Einkauf")]), H, E)
 pruefe("schon Geplantes zählt nicht doppelt", reste["2027-01"] == 380.0, reste)
 abzug, reste = s.budgets_einrechnen(con, Kern(), voll([("2027-01-05", -999.0, "Essen", "geplant", "Groß")]), H, E)

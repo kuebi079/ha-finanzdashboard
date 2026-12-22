@@ -42,6 +42,7 @@ BUDGET_AUS_PLAN = True   # False = aus (der Simulator rechnet dann nur mit Buchu
 # Herkunft der Einzelbewegungen im Reiter „Verlauf“ (Schlüssel der Tagesvorschau → Anzeige)
 QUELLE = {"bank": "Bank", "serie": "Serie", "geplant": "geplant", "vorgemerkt": "Vormerkung", "manuell": "manuell",
           "gegenbuchung": "Gegenbuchung"}
+BUDGET_AB_FOLGEMONAT = False  # True = der laufende Monat rechnet nur mit Buchungen, Vormerkungen, Serien und geplanten Posten; die E&A-Budgets greifen erst ab dem Folgemonat
 BUDGET_ZUSATZ = ()       # weitere Kategorie-IDs, z. B. ("persoenliches_budget",)
 # Optional: Posten mit diesem Namensteil (klein geschrieben) zählen zum Budget, auch wenn sie anders kategorisiert sind,
 # z. B. {"taschengeld": "name des empfängers"}
@@ -388,6 +389,9 @@ def budgets_einrechnen(con, kern, voll, heute, ende):
     while dt.date(j, m, 1) <= ende:
         monat = f"{j}-{m:02d}"
         laufend = (j, m) == (heute.year, heute.month)
+        if laufend and BUDGET_AB_FOLGEMONAT:
+            j, m = kern._monat_plus(j, m, 1)
+            continue
         plan, _q = kern.plan_monat(con, j, m)
         ist = kern.ist_monat(con, j, m)[0] if laufend else {}
         posten = [(t["d"], p) for t in voll[giro]["tage"] if t["d"][:7] == monat for p in t["p"] if p["a"] != "gegenbuchung"]
