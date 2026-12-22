@@ -45,10 +45,10 @@ def alle(con):
     return [dict(r) for r in con.execute("SELECT * FROM geplant ORDER BY id")]
 
 
-@pytest.mark.parametrize("betrag,rest", [(7.00, 3.00), (3.50, 1.50), (11.16, 3.84), (14.94, 0.06), (2.49, 2.51),
-                                         (40.89, 4.11), (4.00, 1.00), (6.00, 4.00), (17.99, 2.01), (111.49, 3.51),
+@pytest.mark.parametrize("betrag,rest", [(7.00, 3.00), (3.50, 1.50), (21.16, 3.84), (24.94, 0.06), (2.49, 2.51),
+                                         (30.89, 4.11), (4.00, 1.00), (6.00, 4.00), (27.99, 2.01), (211.49, 3.51),
                                          (5.00, 0.0), (20.00, 0.0), (25.00, 0.0), (0.01, 4.99), (1234.56, 0.44)])
-def test_betrag_wie_echte_buchungen(m, betrag, rest):
+def test_betrag_aufrunden(m, betrag, rest):
     assert m.kleingeld_betrag(betrag) == rest
     assert m.kleingeld_betrag(-betrag) == rest
 
@@ -59,9 +59,9 @@ def test_zahlart(m):
 
 
 def test_anlegen_gleicher_tag_und_wiederholung(m, con):
-    h = m.anlegen(con, "2026-12-07", "Girokonto", "11,16", "Bäcker", "ausgabe", None, "monatlich")
+    h = m.anlegen(con, "2026-12-07", "Girokonto", "11,30", "Bäcker", "ausgabe", None, "monatlich")
     r = m.kleingeld_anlegen(con, h["id"], None, HEUTE)
-    assert r["kleingeld"]["betrag"] == -3.84 and r["kleingeld"]["datum"] == "2026-12-07"
+    assert r["kleingeld"]["betrag"] == -3.70 and r["kleingeld"]["datum"] == "2026-12-07"
     z = alle(con)[1]
     assert z["text"] == "Kleingeld Plus - Sparen" and z["konto_id"] == "giro" and z["wiederholung"] == 1 and z["kleingeld_zu"] == h["id"]
 
@@ -85,11 +85,11 @@ def test_saldo_aus_vorschau(m):
 
 def test_unter_mindeststand_kein_kleingeld(m, con):
     vorschau = {"giro": {"tage": [{"d": "2026-12-06", "s": 200}, {"d": "2026-12-10", "s": 30}]}}
-    h = m.anlegen(con, "2026-12-10", "giro", "11,16", "Bäcker")
+    h = m.anlegen(con, "2026-12-10", "giro", "11,30", "Bäcker")
     r = m.kleingeld_anlegen(con, h["id"], vorschau, HEUTE)
-    assert r["kleingeld"] is None and r["grund"] == "mindeststand" and r["saldo"] == 18.84
-    h2 = m.anlegen(con, "2026-12-07", "giro", "11,16", "Bäcker")          # am 07. noch 200 €
-    assert m.kleingeld_anlegen(con, h2["id"], vorschau, HEUTE)["kleingeld"]["betrag"] == -3.84
+    assert r["kleingeld"] is None and r["grund"] == "mindeststand" and r["saldo"] == 18.70
+    h2 = m.anlegen(con, "2026-12-07", "giro", "11,30", "Bäcker")          # am 07. noch 200 €
+    assert m.kleingeld_anlegen(con, h2["id"], vorschau, HEUTE)["kleingeld"]["betrag"] == -3.70
     h3 = m.anlegen(con, "2026-12-10", "giro", "10,00", "genau 20 bleibt")
     assert m.kleingeld_anlegen(con, h3["id"], vorschau, HEUTE)["grund"] == "glatt"
     h4 = m.anlegen(con, "2026-12-10", "giro", "9,99", "20,01 bleibt")
@@ -131,7 +131,7 @@ def test_zwei_gleiche_kleingeld_betraege(m, con):
 
 
 def test_verfall_ohne_buchung(m, con):
-    h = m.anlegen(con, "2026-11-28", "giro", "11,16", "Bäcker")
+    h = m.anlegen(con, "2026-11-28", "giro", "11,30", "Bäcker")
     m.kleingeld_anlegen(con, h["id"], None, HEUTE)
     m.abgleichen(con, dt.date(2026, 12, 5))      # 7 Tage: bleibt
     assert len(alle(con)) == 2
@@ -140,14 +140,14 @@ def test_verfall_ohne_buchung(m, con):
 
 
 def test_wiederkehrend_verfaellt_nicht_rueckt_weiter(m, con):
-    h = m.anlegen(con, "2026-11-01", "giro", "17,99", "DAZN", wiederholung="monatlich")
+    h = m.anlegen(con, "2026-11-01", "giro", "27,99", "DAZN", wiederholung="monatlich")
     m.kleingeld_anlegen(con, h["id"], None, HEUTE)
     m.abgleichen(con, dt.date(2026, 11, 20))
     assert [g["datum"] for g in alle(con)] == ["2026-12-01", "2026-12-01"]
 
 
 def test_loeschen_und_datum_ziehen_kleingeld_mit(m, con):
-    h = m.anlegen(con, "2026-12-07", "giro", "11,16", "Bäcker")
+    h = m.anlegen(con, "2026-12-07", "giro", "11,30", "Bäcker")
     m.kleingeld_anlegen(con, h["id"], None, HEUTE)
     m.datum_aendern(con, h["id"], "2026-12-09")
     assert [g["datum"] for g in alle(con)] == ["2026-12-09", "2026-12-09"]
@@ -156,7 +156,7 @@ def test_loeschen_und_datum_ziehen_kleingeld_mit(m, con):
 
 
 def test_kleingeld_einzeln_loeschen_laesst_karte(m, con):
-    h = m.anlegen(con, "2026-12-07", "giro", "11,16", "Bäcker")
+    h = m.anlegen(con, "2026-12-07", "giro", "11,30", "Bäcker")
     k = m.kleingeld_anlegen(con, h["id"], None, HEUTE)["kleingeld"]["id"]
     m.loeschen(con, k)
     assert [g["text"] for g in alle(con)] == ["Bäcker"]

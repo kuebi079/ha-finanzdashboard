@@ -92,10 +92,10 @@ def test_serie_abgedeckt_und_ausnahmen():
     con = _db()
     con.execute("CREATE TABLE serien(id INTEGER PRIMARY KEY, konto_id, betrag, kategorie_id)")
     con.execute("INSERT INTO serien VALUES(36,'giro',-49.90,'k')")
-    con.execute("INSERT INTO serien VALUES(37,'giro',-14.95,'x')")
+    con.execute("INSERT INTO serien VALUES(37,'giro',-24.50,'x')")
     _plan(con, 27, "2027-01-24", -49.90, "Festnetz")
     d = dt.date(2026, 12, 24)
-    posten = lambda: {d: [{"a": "serie", "i": 36, "b": -49.90}, {"a": "serie", "i": 37, "b": -14.95},
+    posten = lambda: {d: [{"a": "serie", "i": 36, "b": -49.90}, {"a": "serie", "i": 37, "b": -24.50},
                           {"a": "bank", "b": -5}]}
     tage = posten()
     tm.serien_anpassen(con, tage)

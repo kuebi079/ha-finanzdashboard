@@ -73,7 +73,7 @@ pruefe("Protokoll-Eintrag", con.execute("SELECT COUNT(*) FROM protokoll").fetcho
 
 # --- Abhebung schon da -> keine Vormerkung, Abhebung gemerkt
 con = db()
-aid = bank(con, "2026-11-30", -100.0, "Bargeldauszahlung VISA Card TAUNUS SPARKASSE")
+aid = bank(con, "2026-11-30", -100.0, "Bargeldauszahlung VISA Card MUSTER SPARKASSE")
 bank(con, "2026-11-30", -100.0, "Überweisung Max")           # gleicher Betrag, aber keine Abhebung
 r = g.bargeld_einbuchen(con, "2026-11-27", "100,00", heute=D("2026-12-02"))
 pruefe("vorhandene Abhebung erkannt", r["abhebung"] == "2026-11-30" and r["vormerkung"] is None, r)
@@ -151,7 +151,7 @@ con = db()
 pruefe("bargeld_konten liefert nur Typ bargeld", g.bargeld_konten(con) == ["Kasse"], g.bargeld_konten(con))
 
 # --- Kartenabrechnung
-def karte_db(stand_datum="2026-11-27", stand=-102.49):
+def karte_db(stand_datum="2026-11-27", stand=-112.35):
     con = db()
     if stand_datum:
         con.execute("INSERT INTO salden VALUES ('karte', ?, ?, 'manuell')", (stand_datum, stand))
@@ -159,13 +159,13 @@ def karte_db(stand_datum="2026-11-27", stand=-102.49):
 
 
 con = karte_db()
-alt = bank(con, "2026-10-30", -199.54, "Musterbank", "Kartenabrechnung 10/2026Musterbank")   # vor KARTE_AB
-neu = bank(con, "2026-11-30", -102.49, "Musterbank", "Kartenabrechnung 11/2026Musterbank")
+alt = bank(con, "2026-10-30", -175.40, "Musterbank", "Kartenabrechnung 10/2026Musterbank")   # vor KARTE_AB
+neu = bank(con, "2026-11-30", -112.35, "Musterbank", "Kartenabrechnung 11/2026Musterbank")
 bank(con, "2026-11-30", -20.0, "Musterbank", "Jahresgebühr")                                          # keine Abrechnung
-bank(con, "2026-11-30", 102.49, "Musterbank", "Kartenabrechnung Gutschrift")                          # Eingang, kein Abgang
+bank(con, "2026-11-30", 112.35, "Musterbank", "Kartenabrechnung Gutschrift")                          # Eingang, kein Abgang
 r = g.karte_abrechnen(con, heute=D("2026-11-30"))
 s = con.execute("SELECT saldo, quelle FROM salden WHERE konto_id='karte' AND datum='2026-11-30'").fetchone()
-pruefe("Stand am Abbuchungstag = -102,49 + 102,49 = 0,00", s and s["saldo"] == 0.0 and s["quelle"] == "manuell", s and dict(s))
+pruefe("Stand am Abbuchungstag = -112,35 + 112,35 = 0,00", s and s["saldo"] == 0.0 and s["quelle"] == "manuell", s and dict(s))
 pruefe("genau eine Abrechnung verarbeitet", [x["bank_id"] for x in r] == [neu] and r[0]["ergebnis"] == "gutgeschrieben", r)
 pruefe("alte Abrechnung (vor Stichtag) bleibt unberührt",
        con.execute("SELECT 1 FROM gegenkonto_erledigt WHERE bank_id=?", (alt,)).fetchone() is None)
@@ -175,13 +175,13 @@ pruefe("zweiter Lauf ändert nichts", r == [] and
        con.execute("SELECT saldo FROM salden WHERE konto_id='karte' AND datum='2026-11-30'").fetchone()[0] == 0.0, r)
 
 con = karte_db(stand=-150.0)
-bank(con, "2026-11-30", -102.49, "Musterbank", "Kartenabrechnung 11/2026")
+bank(con, "2026-11-30", -112.35, "Musterbank", "Kartenabrechnung 11/2026")
 g.karte_abrechnen(con, heute=D("2026-11-30"))
 s = con.execute("SELECT saldo FROM salden WHERE konto_id='karte' AND datum='2026-11-30'").fetchone()[0]
-pruefe("Käufe nach dem Stichtag bleiben stehen: -150,00 + 102,49 = -47,51", s == -47.51, s)
+pruefe("Käufe nach dem Stichtag bleiben stehen: -150,00 + 112,35 = -37,65", s == -37.65, s)
 
 con = karte_db(stand_datum="2026-11-30", stand=0.0)
-bid = bank(con, "2026-11-30", -102.49, "Musterbank", "Kartenabrechnung 11/2026")
+bid = bank(con, "2026-11-30", -112.35, "Musterbank", "Kartenabrechnung 11/2026")
 con.execute("UPDATE buchungen SET erstellt_am='2026-11-30 12:30:05' WHERE id=?", (bid,))
 con.execute("INSERT INTO protokoll (zeit, aktion, tabelle, schluessel) VALUES ('2026-11-30T19:00:00', 'saldo_setzen', 'salden', 'karte/2026-11-30')")
 r = g.karte_abrechnen(con, heute=D("2026-12-01"))
@@ -189,43 +189,43 @@ s = con.execute("SELECT saldo FROM salden WHERE konto_id='karte' AND datum='2026
 pruefe("Stand am Abbuchungstag NACH dem Import gesetzt: nicht doppelt", s == 0.0 and r[0]["ergebnis"] == "schon_gesetzt", (s, r))
 
 con = karte_db(stand_datum="2026-11-30", stand=-300.0)
-bid = bank(con, "2026-11-30", -102.49, "Musterbank", "Kartenabrechnung 11/2026")
+bid = bank(con, "2026-11-30", -112.35, "Musterbank", "Kartenabrechnung 11/2026")
 con.execute("UPDATE buchungen SET erstellt_am='2026-11-30 12:30:05' WHERE id=?", (bid,))
 con.execute("INSERT INTO protokoll (zeit, aktion, tabelle, schluessel) VALUES ('2026-11-30T08:00:00', 'saldo_setzen', 'salden', 'karte/2026-11-30')")
 r = g.karte_abrechnen(con, heute=D("2026-11-30"))
 s = con.execute("SELECT saldo FROM salden WHERE konto_id='karte' AND datum='2026-11-30'").fetchone()[0]
-pruefe("Stand am Abbuchungstag VOR dem Import gesetzt: gutgeschrieben (-300,00 + 102,49 = -197,51)", s == -197.51 and r[0]["ergebnis"] == "gutgeschrieben", (s, r))
+pruefe("Stand am Abbuchungstag VOR dem Import gesetzt: gutgeschrieben (-300,00 + 112,35 = -187,65)", s == -187.65 and r[0]["ergebnis"] == "gutgeschrieben", (s, r))
 
 con = karte_db(stand_datum="2026-12-02", stand=-5.0)
-bank(con, "2026-11-30", -102.49, "Musterbank", "Kartenabrechnung 11/2026")
+bank(con, "2026-11-30", -112.35, "Musterbank", "Kartenabrechnung 11/2026")
 r = g.karte_abrechnen(con, heute=D("2026-12-02"))
 pruefe("später selbst gesetzt: Stand bleibt", r[0]["ergebnis"] == "schon_gesetzt"
        and con.execute("SELECT COUNT(*) FROM salden WHERE konto_id='karte'").fetchone()[0] == 1, r)
 
 con = karte_db(stand_datum=None)
-bank(con, "2026-11-30", -102.49, "Musterbank", "Kartenabrechnung 11/2026")
+bank(con, "2026-11-30", -112.35, "Musterbank", "Kartenabrechnung 11/2026")
 r = g.karte_abrechnen(con, heute=D("2026-11-30"))
 pruefe("ohne bisherigen Stand: nichts gesetzt", r[0]["ergebnis"] == "ohne_stand"
        and con.execute("SELECT COUNT(*) FROM salden WHERE konto_id='karte'").fetchone()[0] == 0, r)
-con.execute("INSERT INTO salden VALUES ('karte', '2026-11-20', -102.49, 'manuell')")
+con.execute("INSERT INTO salden VALUES ('karte', '2026-11-20', -112.35, 'manuell')")
 r = g.karte_abrechnen(con, heute=D("2026-11-30"))
 pruefe("… später gesetzter älterer Stand: wird dann gutgeschrieben", r and r[0]["ergebnis"] == "gutgeschrieben", r)
 
 con = karte_db()
 bank(con, "2026-11-30", -60.0, "Musterbank", "Kartenabrechnung 11/2026")
-bank(con, "2026-12-30", -42.49, "Musterbank", "Kartenabrechnung 12/2026")
+bank(con, "2026-12-30", -52.35, "Musterbank", "Kartenabrechnung 12/2026")
 r = g.karte_abrechnen(con, heute=D("2026-12-30"))
 s = con.execute("SELECT saldo FROM salden WHERE konto_id='karte' AND datum='2026-12-30'").fetchone()[0]
-pruefe("zwei Abrechnungen nacheinander: -102,49 + 60,00 + 42,49 = 0,00", s == 0.0 and len(r) == 2, (s, r))
+pruefe("zwei Abrechnungen nacheinander: -112,35 + 60,00 + 52,35 = 0,00", s == 0.0 and len(r) == 2, (s, r))
 
 con = karte_db()
-bank(con, "2026-12-30", -102.49, "Musterbank", "Kartenabrechnung 12/2026")
+bank(con, "2026-12-30", -112.35, "Musterbank", "Kartenabrechnung 12/2026")
 r = g.karte_abrechnen(con, heute=D("2026-12-29"))
 pruefe("Abrechnung mit Datum nach heute: noch nicht", r == [], r)
 
 con = karte_db()
 con.execute("DELETE FROM konten WHERE id='karte'")
-bank(con, "2026-11-30", -102.49, "Musterbank", "Kartenabrechnung 11/2026")
+bank(con, "2026-11-30", -112.35, "Musterbank", "Kartenabrechnung 11/2026")
 pruefe("Kartenkonto fehlt: kein Fehler, nichts getan", g.karte_abrechnen(con, heute=D("2026-11-30")) == [])
 
 print("FEHLER:", FEHLER)

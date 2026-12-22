@@ -34,7 +34,7 @@
 
 ## Dezember 2026 (Aufteilen bei Vormerkungen)
 
-- **Vormerkungen aufteilen:** Wie bei gebuchten Umsätzen lässt sich bei einer einmaligen Vormerkung auf Giro- oder Gemeinschaftskonto ein Teil mit eigener Kategorie abtrennen (z. B. Einkauf 94,73 € = 44,73 € Lebensmittel + 50,00 € Bargeld an der Kasse). Die Vormerkung bleibt ganz stehen, damit der Abgleich später den einen Bankumsatz findet.
+- **Vormerkungen aufteilen:** Wie bei gebuchten Umsätzen lässt sich bei einer einmaligen Vormerkung auf Giro- oder Gemeinschaftskonto ein Teil mit eigener Kategorie abtrennen (z. B. Einkauf 83,60 € = 33,60 € Lebensmittel + 50,00 € Bargeld an der Kasse). Die Vormerkung bleibt ganz stehen, damit der Abgleich später den einen Bankumsatz findet.
 - **Bargeld-Teil:** Ein Teil der Kategorie Bargeld entfernt eine doppelte Vormerkung „Bargeldauszahlung“ gleichen Betrags. Wird das Bargeld erst danach eingebucht, legt `bargeld_einbuchen` keine zweite Vormerkung an.
 - **Bankumsatz automatisch teilen:** Sobald der Bankumsatz da ist, teilt der Durchlauf `finanzen_tag.alles` ihn genauso auf (er braucht dafür eine Kategorie, sonst wartet es; ohne Umsatz verfällt die Aufteilung nach 21 Tagen).
 - **Anzeige:** Tabelle „Geplant & vorgemerkt“ mit Spalte „Aufgeteilt“; in der Umsatzliste öffnet ein Tipp auf eine Vormerkung den Dialog nur mit dem Abschnitt „Aufteilen“.
@@ -63,7 +63,7 @@
 
 ## Dezember 2026 (Abgleich: Vormerkung mit Cent-Abweichung und Händler-Präfix)
 
-- **Doppelzählung behoben:** Eine einmalige Vormerkung („Philips Hue Webstore“ −14,95 €) blieb stehen, obwohl die Bankbuchung („VISA PHILIPS HUE WEBSTORE“ −14,94 €) schon da war, weil der Abgleich bei Einmaligen den exakt gleichen Betrag verlangte. Die Vormerkung minderte den Stand in Tagesvorschau und Simulator ein zweites Mal.
+- **Doppelzählung behoben:** Eine einmalige Vormerkung („Philips Hue Webstore“ −24,50 €) blieb stehen, obwohl die Bankbuchung („VISA PHILIPS HUE WEBSTORE“ −24,49 €) schon da war, weil der Abgleich bei Einmaligen den exakt gleichen Betrag verlangte. Die Vormerkung minderte den Stand in Tagesvorschau und Simulator ein zweites Mal.
 - **Neuer 4. Durchgang im Abgleich** (nur einmalige Einträge ohne Empfänger-Stichwort, nach den drei bisherigen): Der Text der Vormerkung muss in der Gegenpartei der Buchung stehen (Präfixe wie „VISA“ stören nicht, mindestens 5 Zeichen) und der Betrag höchstens um 0,50 € oder 2 % abweichen. Das Fenster reicht bis 3 Tage vor dem Anlegen der Vormerkung zurück. Kleingeld-Plus-Einträge sind ausgenommen.
 - **Anpassen** (oben in `finanzen/finanzen_geplant.py`): `TEXT_MIN_ZEICHEN`, `TEXT_TOLERANZ_EUR`, `TEXT_TOLERANZ_PROZENT`, `TEXT_RUECKWAERTS`.
 - Tests: `tests/test_abgleich.py`.
@@ -229,7 +229,7 @@
 
 ## November 2026
 
-- **Abgleich geplanter Einträge (Fehler behoben):** Wiederkehrende Einträge suchen den echten Bankumsatz mit 3 % Toleranz und nahmen bisher den *ältesten* passenden Umsatz. So belegte z. B. „Rückstellung −120 €“ den Umsatz „−119,15 €“ eines anderen Vertrags vom Vormonat, rückte nicht weiter und blieb als „Vorgemerkt“ stehen, obwohl der echte Umsatz (−120 €) da war. Jetzt gibt es zwei Durchgänge: erst überall exakter Betrag, danach Toleranz nur für Wiederkehrende (Preisänderungen); unter mehreren Treffern gewinnt der betragsnächste, bei Gleichstand der zeitlich nächste. Test: `tests/test_abgleich.py`.
+- **Abgleich geplanter Einträge (Fehler behoben):** Wiederkehrende Einträge suchen den echten Bankumsatz mit 3 % Toleranz und nahmen bisher den *ältesten* passenden Umsatz. So belegte z. B. „Rückstellung −120 €“ den Umsatz „−118,40 €“ eines anderen Vertrags vom Vormonat, rückte nicht weiter und blieb als „Vorgemerkt“ stehen, obwohl der echte Umsatz (−120 €) da war. Jetzt gibt es zwei Durchgänge: erst überall exakter Betrag, danach Toleranz nur für Wiederkehrende (Preisänderungen); unter mehreren Treffern gewinnt der betragsnächste, bei Gleichstand der zeitlich nächste. Test: `tests/test_abgleich.py`.
 - **Umsatzliste: Filter Jahr und Monat:** Eigene Zeile unter dem Suchfeld mit Jahr-Knöpfen und Monats-Knöpfen (jeweils Mehrfachauswahl, ohne Auswahl = alles), dazu „Dieser Monat“ und „Zurücksetzen“. Arbeitet zusammen mit Suche, Konto-/Ist-Auswahl und Sortierung; die Zeilenzahl zeigt alle Filter gemeinsam. Steckt in `finanzen-umsatz-sort.js` (Kartenoption `datum_sort: true`), keine neue Ressource.
 - **Abgleich nach Empfänger:** Geplante Einträge mit schwankendem Betrag (Strom, Fitnessstudio, Telefon) bekommen ein Empfänger-Stichwort (✎ in der Tabelle „Geplant & vorgemerkt“, Dienst `pyscript.finanzen_geplant_empfaenger`, neue Spalte `geplant.empfaenger`, wird automatisch angelegt). Ein Bankumsatz mit diesem Stichwort in Gegenpartei oder Verwendungszweck gilt als Gegenstück, auch bei anderem Betrag; der Planbetrag bleibt unverändert. Reihenfolge: exakter Betrag, dann Stichwort, dann 3 % Toleranz. Ohne Umsatz rückt ein wiederkehrender Eintrag mit Stichwort erst nach 20 statt 10 Tagen still weiter. Neue Spalte „Empfänger“ in der Tabelle.
 
