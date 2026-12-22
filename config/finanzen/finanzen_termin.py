@@ -5,7 +5,7 @@ Ablage in HA: /config/finanzen/finanzen_termin.py
 Zwei Tabellen:
   termin_ausnahme     Ausnahme für GENAU EINEN Termin: anderer Betrag oder „weg“ (erledigt bzw. gelöscht).
   geplant_verbraucht  Bankumsätze, die schon einen Termin erledigt haben. Ohne diese Liste nimmt der nächste Abgleich
-                      denselben Umsatz noch einmal (zwei Einträge mit Stichwort „telekom“, 22.12.2026).
+                      denselben Umsatz noch einmal (z. B. zwei Einträge mit demselben Stichwort).
 Außerdem: Eine erkannte Serie wird nicht gezeigt, wenn ein wiederkehrender geplanter Eintrag sie abdeckt.
 """
 import calendar

@@ -32,8 +32,8 @@ def _plan(con, id, datum, betrag, text, stichwort=None, w=1, kat="k"):
                    VALUES(?,?,?,?,?,?,?,?,?)""", (id, "giro", datum, betrag, text, kat, "2026-11-01", w, stichwort))
 
 
-def _bank(con, id, datum, betrag, name="Telekom Deutschland GmbH"):
-    con.execute("INSERT INTO buchungen VALUES(?,'giro',?,?,?,'Festnetz','bank',NULL)", (id, datum, betrag, name))
+def _bank(con, id, datum, betrag, name="Beispielnetz GmbH"):
+    con.execute("INSERT INTO buchungen VALUES(?,'giro',?,?,?,'Internet','bank',NULL)", (id, datum, betrag, name))
 
 
 def _daten(con):
@@ -42,9 +42,9 @@ def _daten(con):
 
 def test_umsatz_erledigt_nur_einen_eintrag_auch_im_naechsten_lauf():
     con = _db()
-    _plan(con, 27, "2026-12-24", -142.87, "Festnetz", "telekom")
-    _plan(con, 28, "2026-12-26", -119.15, "Mobil", "telekom")
-    _bank(con, 1, "2026-12-22", -123.27)
+    _plan(con, 27, "2026-12-24", -49.90, "Festnetz", "beispielnetz")
+    _plan(con, 28, "2026-12-26", -29.90, "Mobil", "beispielnetz")
+    _bank(con, 1, "2026-12-22", -39.90)
     gp.abgleichen(con, HEUTE)
     gp.abgleichen(con, HEUTE)
     assert _daten(con) == {27: "2027-01-24", 28: "2026-12-26"}
@@ -52,18 +52,18 @@ def test_umsatz_erledigt_nur_einen_eintrag_auch_im_naechsten_lauf():
 
 def test_betrag_nur_diesmal():
     con = _db()
-    _plan(con, 27, "2026-12-24", -142.87, "Festnetz")
-    tm.aktion(con, "betrag", "geplant", 27, "2026-12-24", "123,27", heute=HEUTE)
+    _plan(con, 27, "2026-12-24", -49.90, "Festnetz")
+    tm.aktion(con, "betrag", "geplant", 27, "2026-12-24", "39,90", heute=HEUTE)
     betraege = [g["betrag"] for _d, g, _v in gp.posten(con, "giro", HEUTE, dt.date(2027, 2, 28))]
-    assert betraege == [-123.27, -142.87, -142.87]
+    assert betraege == [-39.90, -49.90, -49.90]
     tm.aktion(con, "betrag", "geplant", 27, "2026-12-24", "", heute=HEUTE)
-    assert gp.posten(con, "giro", HEUTE)[0][1]["betrag"] == -142.87
+    assert gp.posten(con, "giro", HEUTE)[0][1]["betrag"] == -49.90
 
 
 def test_erledigt_mit_buchung_rueckt_weiter_und_verbraucht_sie():
     con = _db()
-    _plan(con, 27, "2026-12-24", -142.87, "Festnetz")
-    _bank(con, 1, "2026-12-22", -123.27)
+    _plan(con, 27, "2026-12-24", -49.90, "Festnetz")
+    _bank(con, 1, "2026-12-22", -39.90)
     assert [b["id"] for b in tm.buchungen_zur_wahl(con, "geplant", 27, HEUTE)["buchungen"]] == [1]
     tm.aktion(con, "erledigt", "geplant", 27, "2026-12-24", bank_id=1, heute=HEUTE)
     assert _daten(con) == {27: "2027-01-24"}
@@ -72,7 +72,7 @@ def test_erledigt_mit_buchung_rueckt_weiter_und_verbraucht_sie():
 
 def test_auslassen_eines_spaeteren_termins():
     con = _db()
-    _plan(con, 27, "2026-12-24", -142.87, "Festnetz")
+    _plan(con, 27, "2026-12-24", -49.90, "Festnetz")
     # 24.01.2027 ist ein Sonntag: die Vorschau zeigt den 25.01.
     anzeige = [d for d, _g, _v in gp.posten(con, "giro", HEUTE, dt.date(2027, 3, 1))][1]
     tm.aktion(con, "auslassen", "geplant", 27, anzeige.isoformat(), heute=HEUTE)
@@ -91,11 +91,11 @@ def test_einmaligen_eintrag_als_erledigt_entfernen():
 def test_serie_abgedeckt_und_ausnahmen():
     con = _db()
     con.execute("CREATE TABLE serien(id INTEGER PRIMARY KEY, konto_id, betrag, kategorie_id)")
-    con.execute("INSERT INTO serien VALUES(36,'giro',-142.87,'k')")
+    con.execute("INSERT INTO serien VALUES(36,'giro',-49.90,'k')")
     con.execute("INSERT INTO serien VALUES(37,'giro',-14.95,'x')")
-    _plan(con, 27, "2027-01-24", -142.87, "Festnetz")
+    _plan(con, 27, "2027-01-24", -49.90, "Festnetz")
     d = dt.date(2026, 12, 24)
-    posten = lambda: {d: [{"a": "serie", "i": 36, "b": -142.87}, {"a": "serie", "i": 37, "b": -14.95},
+    posten = lambda: {d: [{"a": "serie", "i": 36, "b": -49.90}, {"a": "serie", "i": 37, "b": -14.95},
                           {"a": "bank", "b": -5}]}
     tage = posten()
     tm.serien_anpassen(con, tage)
@@ -112,7 +112,7 @@ def test_serie_abgedeckt_und_ausnahmen():
 
 def test_datum_zurueck_holt_geloeschten_termin_wieder():
     con = _db()
-    _plan(con, 27, "2026-12-24", -142.87, "Festnetz")
+    _plan(con, 27, "2026-12-24", -49.90, "Festnetz")
     tm.aktion(con, "auslassen", "geplant", 27, "2026-12-24", heute=HEUTE)
     assert _daten(con) == {27: "2027-01-24"}
     gp.datum_aendern(con, 27, "2026-12-24")

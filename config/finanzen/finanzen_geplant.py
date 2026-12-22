@@ -352,7 +352,7 @@ def abgleichen(con, heute=None):
                    AND ABS(betrag-?)<=?""",
                 (konto, ab.isoformat(), bis.isoformat(), soll, toleranz)).fetchall() if b["id"] not in benutzt]
             if modus == "toleranz" and g["kategorie_id"]:
-                # Nur gleiche oder noch fehlende Kategorie: sonst nimmt z. B. der ETF-Sparplan (265 €) die Kreditrate (263,56 €)
+                # Nur gleiche oder noch fehlende Kategorie: sonst nimmt z. B. ein Sparplan (250 €) eine Kreditrate (248,90 €)
                 kandidaten = [b for b in kandidaten if not b["kategorie_id"] or b["kategorie_id"] == g["kategorie_id"]]
         # Kleingeld Plus: die Vormerkung nur gegen eine Kleingeld-Buchung, alle anderen Einträge nie gegen eine
         kg = _ist_kleingeld(g["text"])

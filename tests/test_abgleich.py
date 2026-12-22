@@ -206,19 +206,19 @@ def test_text_abgleich_lehnt_ab():
 
 
 def test_toleranz_nimmt_keine_buchung_anderer_kategorie():
-    """ETF-Sparplan 1 (265 €, Sparen + Anlegen) darf nicht die Targo-Rate (263,56 €, Kreditkategorie) als erledigt nehmen,
+    """Ein Sparplan (250 €, Sparen + Anlegen) darf nicht eine Kreditrate (248,90 €, Kreditkategorie) als erledigt nehmen,
     nur weil sie innerhalb von 3 % liegt. Ohne Kategorie an der Buchung (noch unzugeordnet) oder bei gleicher Kategorie gilt die Toleranz weiter."""
     m = lade()
     con = db()
     m._tabelle(con)
     ins = "INSERT INTO geplant (konto_id, datum, betrag, text, kategorie_id, erstellt_am, wiederholung) VALUES ('giro',?,?,?,?,'2026-12-01 00:00:00',1)"
-    con.execute(ins, ("2026-12-15", -265, "ETF-Sparplan 1", "sparen_und_anlegen"))
-    buchung(con, "2026-12-15", -263.56, "TARGOBANK AG", kat="targo_kredit")
+    con.execute(ins, ("2026-12-15", -250, "Sparplan", "sparen_und_anlegen"))
+    buchung(con, "2026-12-15", -248.90, "Kreditbank", kat="kredit")
     m.abgleichen(con, dt.date(2026, 12, 15))
-    assert datum_von(con, "ETF-Sparplan 1") == "2026-12-15"
-    buchung(con, "2026-12-15", -264.0, "Broker", kat="sparen_und_anlegen")          # gleiche Kategorie: Toleranz greift
+    assert datum_von(con, "Sparplan") == "2026-12-15"
+    buchung(con, "2026-12-15", -249.0, "Broker", kat="sparen_und_anlegen")          # gleiche Kategorie: Toleranz greift
     m.abgleichen(con, dt.date(2026, 12, 15))
-    assert datum_von(con, "ETF-Sparplan 1") == "2027-01-15"
+    assert datum_von(con, "Sparplan") == "2027-01-15"
 
 
 if __name__ == "__main__":

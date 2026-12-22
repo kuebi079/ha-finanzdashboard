@@ -27,6 +27,7 @@
 | `finanzen_kern.py` | Datenzugriff, Buchungen anlegen/ändern, Planwerte, Salden, Kontostands-Prognose, E&A-Berechnung |
 | `finanzen_tag.py` | Tagesvorschau: Serien erkennen, Tagessalden, Freitagssparen, Abgleich manueller Zukunftsbuchungen |
 | `finanzen_geplant.py` | geplante/vorgemerkte Umsätze (Tabelle `geplant`, Wiederholungen, Abgleich, Datum ändern) |
+| `finanzen_termin.py` | Korrekturen je Termin (Betrag nur diesmal, erledigt, auslassen), verbrauchte Bankumsätze, Ausblenden abgedeckter Serien |
 | `finanzen_geplant_kat.py` | automatische Kategorie für geplante Einträge (Regeln, Stichworte) |
 | `finanzen_wochen.py` | Wochenbudget und Ist-Abgleich der variablen Ausgaben; dazu die Zeile „persönliches Budget“ (nur Anzeige, nicht im Wochenbudget) |
 | `finanzen_kat_neu.py` | sichtbare Kategorien auf Hauptkategorien abbilden (`anzeige_id`, `haupt_id`), Auswahlliste „Weitere“, Händlerregeln |
@@ -126,7 +127,7 @@ Mehrere kleine Zusatzdateien erweitern die Karte, ohne sie zu verändern. Sie h�
 | Datei | Wirkung | Aktivierung |
 |:--|:--|:--|
 | `finanzen-umsatz-sort.js` | Auswahl „Datum: neueste / älteste zuerst“ in der Umsatzliste (Standard: neueste zuerst; die Umsatzliste öffnet mit dem aktuellen Monat) und Filter „Jahr“ / „Monat“ (Mehrfachauswahl) | Kartenoption `datum_sort: true` |
-| `finanzen-geplant-datum.js` | 📅-Knopf (Datum) und ✎-Knopf (Empfänger-Stichwort) neben ✕ bei geplanten/vorgemerkten Umsätzen, ruft `pyscript.finanzen_geplant_datum` bzw. `pyscript.finanzen_geplant_empfaenger` auf | Seiten mit Dienst `pyscript.finanzen_geplant_loeschen` und Zeilen mit `datum_iso` |
+| `finanzen-geplant-datum.js` | 📅-Knopf (Datum), ✎-Knopf (Empfänger-Stichwort), € (Betrag nur diesmal) und ✓ (Termin erledigt) neben ✕ bei geplanten/vorgemerkten Umsätzen, ruft `pyscript.finanzen_geplant_datum` bzw. `pyscript.finanzen_geplant_empfaenger` bzw. `pyscript.finanzen_termin_aktion` auf | Seiten mit Dienst `pyscript.finanzen_geplant_loeschen` und Zeilen mit `datum_iso` |
 | `finanzen-fach-sync.js` | Auswahl „Tabelle“ und „Entfernen ab Jahr“ folgen der angezeigten Fach-Tabelle | Karte mit `entity: sensor.finanzen_fach` |
 | `finanzen-konto-card.js` | eigene Karte `custom:finanzen-konto-card`: Konto-Kachel mit Aktionsdialog; reicht den Kontofilter an Prüfen/Umsätze weiter und ergänzt die Umsatzliste um die Auswahlen „Konto“ und „Ist / geplant“ | Karte `konto: <Schlüssel>` plus `card:` (Tile-Konfiguration); Konten im Block `KONTEN` der Datei anpassen; Karte mit `konto_filter: true` |
 | `finanzen-notiz.js` | Spalte „Notiz“ in Umsätze und Prüfen (hinter dem zweizeiligen Text), Tipp auf eine Zeile öffnet den Notiz-Dialog, Amazon-Link bei Bestellnummern; Suchfeld findet Notizen | Karten mit `entity: sensor.finanzen_umsaetze` / `sensor.finanzen_pruefen`; Dienst `pyscript.finanzen_buchung_notiz`, Sensor `sensor.finanzen_buchung_notizen` |

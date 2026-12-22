@@ -54,7 +54,7 @@ Alle Bilder zeigen Demo-Daten (erfundene Namen und Beträge).
 | Reiter | Inhalt |
 |:--|:--|
 | **Übersicht** | Kontostände als Kacheln (Tipp öffnet einen Aktionsdialog je Konto: Tagesvorschau, Prüfen, „Alle Buchungen“ als Geplant/Ist, Umsatz erfassen/vormerken, Kontostand/Kassensturz), Liquidität, Monatsblick (Plan/Ist), Aufteilung nach Gruppen, 36-Monats-Prognose, Notizen fürs nächste Budget, Datensicherung |
-| **Tage** | Kontostand Tag für Tag (30 Tage zurück, 120 voraus), erkannte wiederkehrende Zahlungen, geplante/vorgemerkte Umsätze (Datum nachträglich änderbar, 📅) |
+| **Tage** | Kontostand Tag für Tag (30 Tage zurück, 120 voraus), erkannte wiederkehrende Zahlungen, geplante/vorgemerkte Umsätze (Datum nachträglich änderbar 📅, einzelner Termin: Betrag € oder erledigt ✓) |
 | **Erfassen** | eine Maske für alles (Girokonto/Gemeinschaftskonto: Vormerkung, Bargeld/Karten: direkte Buchung, auf Wunsch wiederkehrend), Planwert korrigieren, Kontostand setzen, Kassensturz (Bargeld), Kategorien anlegen/ändern |
 | **Wochen** | Wochenbudget der variablen Ausgaben gegen das Ist |
 | **Prüfen** | Umsätze ohne Kategorie (Auswahl direkt in der Zeile), „Gleiche Gegenpartei mit zuordnen“, lernende Regeln |
