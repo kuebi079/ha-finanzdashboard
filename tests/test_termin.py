@@ -142,6 +142,12 @@ def test_ein_planeintrag_blendet_nur_eine_serie_aus():
     assert [p["i"] for p in tage[d]] == [1]
 
 
+def test_zuordnung_deckt_so_viele_serien_wie_moeglich():
+    serien = [{"id": i, "konto_id": "g", "kategorie_id": "k", "betrag": b} for i, b in ((1, -100), (2, -112))]
+    eintraege = [{"id": i, "konto_id": "g", "kategorie_id": "k", "betrag": b} for i, b in ((10, -101), (11, -88))]
+    assert tm._abgedeckte(serien, eintraege) == {1, 2}
+
+
 if __name__ == "__main__":
     for name, f in list(globals().items()):
         if name.startswith("test_"):

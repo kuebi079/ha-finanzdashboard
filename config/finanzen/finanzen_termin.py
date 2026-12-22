@@ -147,12 +147,23 @@ def _abgedeckte(serien, eintraege):
         (abs(g["betrag"] - s["betrag"]), s["id"], g["id"]) for s in serien for g in eintraege
         if g["konto_id"] == s["konto_id"] and s["kategorie_id"] and g["kategorie_id"] == s["kategorie_id"]
         and (g["betrag"] > 0) == (s["betrag"] > 0) and abs(g["betrag"] - s["betrag"]) <= abs(s["betrag"]) * SERIE_DECKUNG)
-    weg, vergeben = set(), set()
+    passend = {}
     for _abstand, serie_id, eintrag_id in paare:
-        if serie_id not in weg and eintrag_id not in vergeben:
-            weg.add(serie_id)
-            vergeben.add(eintrag_id)
-    return weg
+        passend.setdefault(serie_id, []).append(eintrag_id)
+    vergeben = {}                         # Eintrag -> Serie; eine frühere Wahl darf ausweichen
+
+    def zuordnen(serie_id, besucht):
+        for eintrag_id in passend[serie_id]:
+            if eintrag_id not in besucht:
+                besucht.add(eintrag_id)
+                if eintrag_id not in vergeben or zuordnen(vergeben[eintrag_id], besucht):
+                    vergeben[eintrag_id] = serie_id
+                    return True
+        return False
+
+    for serie_id in passend:
+        zuordnen(serie_id, set())
+    return set(vergeben.values())
 
 
 def serien_anpassen(con, tage):
