@@ -4,6 +4,8 @@
  * pyscript.finanzen_geplant_datum {id, datum} auf. Daneben ein ✎: Eingabe eines Empfänger-Stichworts (z. B. octopus), Aufruf von
  * pyscript.finanzen_geplant_empfaenger {id, empfaenger}; leer lassen = Stichwort entfernen. Greift nur bei Seiten, deren Dienst
  * pyscript.finanzen_geplant_loeschen ist und deren Zeilen "datum_iso" mitbringen.
+ * Außerdem nur für den angezeigten Termin: € (anderer Betrag, leer = wie geplant) und ✓ (erledigt, zweimal tippen),
+ * Dienst pyscript.finanzen_termin_aktion.
  * Jeder Schritt ist abgesichert: ein Fehler hier darf die Tabelle nie leer lassen.
  */
 customElements.whenDefined("finanzen-grid-card").then((cls) => {
@@ -76,8 +78,54 @@ customElements.whenDefined("finanzen-grid-card").then((cls) => {
           inp.addEventListener("blur", () => { if (inp.isConnected && !inp.disabled) inp.replaceWith(e); });
           inp.focus();
         });
+        const termin = async (aktion, extra) => {
+          const meldung = this.shadowRoot.getElementById("meldung");
+          try {
+            const r = await this._hass.connection.sendMessagePromise({ type: "call_service", domain: "pyscript", service: "finanzen_termin_aktion",
+              service_data: { aktion, art: "geplant", id: z._key.id, termin: z.datum_iso, ...extra }, return_response: true });
+            const a = (r && r.response) || {};
+            if (meldung) meldung.textContent = a.ok === false ? a.fehler : "";
+          } catch (err) {
+            if (meldung) meldung.textContent = (err && err.message) || "Aktion fehlgeschlagen";
+          }
+          this._json = "";
+        };
+        const eur = document.createElement("button");
+        eur.className = "kopie";
+        eur.textContent = "€";
+        eur.title = "Betrag nur für diesen Termin";
+        eur.addEventListener("click", () => {
+          const inp = document.createElement("input");
+          inp.type = "text";
+          inp.inputMode = "decimal";
+          inp.placeholder = "Betrag, leer = wie geplant";
+          inp.style.cssText = "width:11em;min-width:0;text-align:left;font-size:16px";
+          eur.replaceWith(inp);
+          let fertig = false;
+          inp.addEventListener("keydown", (ev) => {
+            if (ev.key === "Escape") inp.replaceWith(eur);
+            if (ev.key === "Enter" && !fertig) { fertig = true; inp.disabled = true; termin("betrag", { betrag: inp.value.trim() }); }
+          });
+          inp.addEventListener("blur", () => { if (inp.isConnected && !inp.disabled) inp.replaceWith(eur); });
+          inp.focus();
+        });
+        const ok = document.createElement("button");
+        ok.className = "kopie";
+        ok.textContent = "✓";
+        ok.title = "Diesen Termin als erledigt markieren (zweimal tippen)";
+        ok.addEventListener("click", () => {
+          if (ok.textContent === "✓") {
+            ok.textContent = "✓?";
+            setTimeout(() => { ok.textContent = "✓"; }, 4000);
+            return;
+          }
+          ok.disabled = true;
+          termin("erledigt", {});
+        });
         kopie.after(b);
         b.after(e);
+        e.after(eur);
+        eur.after(ok);
       });
     } catch (err) {
       console.error("finanzen: Datum ändern", err);

@@ -87,6 +87,15 @@ def _teile_aller(con):
         return None, {}
 
 
+def _termin():
+    """Modul finanzen_termin (Ausnahmen je Termin, verbrauchte Bankumsätze)."""
+    pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finanzen_termin.py")
+    spec = importlib.util.spec_from_file_location("finanzen_termin_gp", pfad)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _norm(text):
     return re.sub(r"[^a-z0-9]", "", (text or "").lower())
 
@@ -284,8 +293,10 @@ def abgleichen(con, heute=None):
     Unter mehreren Treffern gewinnt der betragsnächste, bei Gleichstand der zeitlich nächste zum Termin."""
     _tabelle(con)
     heute = heute or dt.date.today()
-    benutzt, entfernt, erledigt = set(), [], set()
-    plaene = con.execute("SELECT * FROM geplant ORDER BY datum, id").fetchall()
+    termin = _termin()
+    termin.vorruecken(con)                              # erledigte/ausgelassene Termine überspringen
+    benutzt, entfernt, erledigt = termin.verbraucht(con), [], set()   # jeder Umsatz nur einmal, auch über Läufe hinweg
+    plaene = termin.mit_ausnahmen(con, con.execute("SELECT * FROM geplant ORDER BY datum, id").fetchall())
 
     def suche(g, modus):
         w = g["wiederholung"]
@@ -348,6 +359,7 @@ def abgleichen(con, heute=None):
 
     def uebernehmen(g, treffer):
         benutzt.add(treffer["id"])
+        termin.merken(con, treffer["id"], g["id"])
         erledigt.add(g["id"])
         w = g["wiederholung"]
         d = _datum(g["datum"])
@@ -405,9 +417,10 @@ def posten(con, konto_id, heute, ende=None):
     ende = ende or heute + dt.timedelta(days=120)
     bk = _bankkal()
     ergebnis = []
+    termin = _termin()
     for g in con.execute("SELECT * FROM geplant WHERE konto_id=? ORDER BY datum, id", (konto_id,)).fetchall():
         d = _datum(g["datum"])
-        ergebnis.append((max(bk.naechster_bankarbeitstag(d), heute), g, d <= heute))   # Wochenende/Feiertag: nächster Bankarbeitstag
+        ergebnis.append((max(bk.naechster_bankarbeitstag(d), heute), g, d <= heute, d))   # Wochenende/Feiertag: nächster Bankarbeitstag
         w = g["wiederholung"]
         if w:
             k = 1
@@ -415,9 +428,19 @@ def posten(con, konto_id, heute, ende=None):
                 n = _plus_monate(d, k * w, d.day)
                 if n > ende:
                     break
-                ergebnis.append((bk.naechster_bankarbeitstag(n), g, False))
+                ergebnis.append((bk.naechster_bankarbeitstag(n), g, False, n))
                 k += 1
+    ergebnis = [(d, dict(g, betrag=b), v) for d, g, v, b in (_mit_betrag(con, termin, e) for e in ergebnis) if b is not None]
     return ergebnis
+
+
+def _mit_betrag(con, termin, eintrag):
+    d, g, vorgemerkt, soll = eintrag
+    a = termin.ausnahme(con, "geplant", g["id"], soll)
+    betrag = g["betrag"]
+    if a:
+        betrag = None if a["weg"] else (a["betrag"] if a["betrag"] is not None else betrag)
+    return d, g, vorgemerkt, betrag
 
 
 def _de(d):
@@ -432,7 +455,7 @@ def uebersicht(con, heute=None):
     zeilen = []
     bk = _bankkal()
     gt, geteilt = _teile_aller(con)
-    for g in con.execute("SELECT * FROM geplant ORDER BY datum, id").fetchall():
+    for g in _termin().mit_ausnahmen(con, con.execute("SELECT * FROM geplant ORDER BY datum, id").fetchall()):
         d = _datum(g["datum"])
         status = "vorgemerkt" if d <= heute else "geplant"
         bank = bk.naechster_bankarbeitstag(d)
@@ -450,7 +473,7 @@ def uebersicht(con, heute=None):
         "tab": f"Geplant ({len(zeilen)})", "titel": "Geplant & vorgemerkt",
         "hinweis": ("Einmalige Einträge verschwinden, sobald der echte Umsatz mit gleichem Betrag auf dem Konto "
                     "erscheint; wiederkehrende rücken dann zum nächsten Termin weiter. ✕ (zweimal tippen) löscht einen Eintrag, "
-                    "📅 ändert das Datum, ✎ setzt ein Empfänger-Stichwort (z. B. octopus): dann gilt ein Umsatz dieses Empfängers als erledigt, auch bei anderem Betrag. "
+                    "📅 ändert das Datum, € ändert den Betrag nur dieses Mal (Enter), ✓ markiert den Termin als erledigt, ✎ setzt ein Empfänger-Stichwort (z. B. octopus): dann gilt ein Umsatz dieses Empfängers als erledigt, auch bei anderem Betrag. "
                     "Ein Abgang auf einem Extra-Konto erscheint (wenn GEGENKONTO gepflegt ist) automatisch als Zugang auf dem Gegenkonto; "
                     "erledigt ist er, wenn dieser Zugang gebucht ist. "
                     f"Summe der angezeigten Einträge: {summe_text}") if zeilen
