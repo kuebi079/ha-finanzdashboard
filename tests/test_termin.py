@@ -120,6 +120,28 @@ def test_datum_zurueck_holt_geloeschten_termin_wieder():
     assert _daten(con) == {27: "2026-12-24"}
 
 
+def test_wochenserie_nachbartermin_bleibt_eigenstaendig():
+    con = _db()
+    con.execute("CREATE TABLE serien(id INTEGER PRIMARY KEY, konto_id, betrag, kategorie_id, intervall)")
+    con.execute("INSERT INTO serien VALUES(5,'giro',-10,'x',-7)")
+    tm.aktion(con, "betrag", "serie", 5, "2027-04-01", "11", heute=HEUTE)
+    tm.aktion(con, "betrag", "serie", 5, "2027-04-06", "12", heute=HEUTE)   # Feiertag: nur 5 Tage Abstand
+    assert tm.ausnahme(con, "serie", 5, dt.date(2027, 4, 1))["betrag"] == -11
+    assert tm.ausnahme(con, "serie", 5, dt.date(2027, 4, 6))["betrag"] == -12
+
+
+def test_ein_planeintrag_blendet_nur_eine_serie_aus():
+    con = _db()
+    con.execute("CREATE TABLE serien(id INTEGER PRIMARY KEY, konto_id, betrag, kategorie_id, intervall)")
+    con.execute("INSERT INTO serien VALUES(1,'giro',-35,'k',1)")
+    con.execute("INSERT INTO serien VALUES(2,'giro',-36,'k',1)")
+    _plan(con, 50, "2027-01-15", -36, "Sparplan")
+    d = dt.date(2027, 1, 15)
+    tage = {d: [{"a": "serie", "i": 1, "b": -35}, {"a": "serie", "i": 2, "b": -36}]}
+    tm.serien_anpassen(con, tage)
+    assert [p["i"] for p in tage[d]] == [1]
+
+
 if __name__ == "__main__":
     for name, f in list(globals().items()):
         if name.startswith("test_"):

@@ -16,6 +16,7 @@ import sqlite3
 import types
 
 NAEHE_TAGE = 6            # eine Ausnahme gilt für den Termin, der höchstens so viele Tage daneben liegt
+NAEHE_WOCHENSERIE = 2     # dasselbe für Serien im Wochen- oder Zweiwochentakt
 SERIE_DECKUNG = 0.15      # Serie gilt als abgedeckt: gleiche Kategorie und Betrag höchstens 15 % auseinander
 KLEINGELD = "Kleingeld Plus"
 
@@ -64,9 +65,14 @@ def _bankarbeitstag(d):
 def ausnahme(con, art, ref_id, termin):
     """Ausnahme zum Termin (nächstgelegene innerhalb NAEHE_TAGE) oder None."""
     _tabellen(con)
+    naehe = NAEHE_TAGE
+    if art == "serie":
+        r = con.execute("SELECT * FROM serien WHERE id=?", (ref_id,)).fetchone()
+        if r and "intervall" in r.keys() and r["intervall"] < 0:
+            naehe = NAEHE_WOCHENSERIE   # Wochentakt: der Nachbartermin ist schon ein paar Tage weiter
     treffer = [(abs((_datum(r["termin"]) - termin).days), r) for r in con.execute(
         "SELECT * FROM termin_ausnahme WHERE art=? AND ref_id=?", (art, ref_id))]
-    treffer = [t for t in treffer if t[0] <= NAEHE_TAGE]
+    treffer = [t for t in treffer if t[0] <= naehe]
     return min(treffer, key=lambda t: t[0])[1] if treffer else None
 
 
@@ -134,13 +140,19 @@ def wieder_oeffnen(con, id, ab):
 
 
 # --------------------------------------------------------------------------- Haken für finanzen_tag
-def _abgedeckt(serie, eintraege):
-    for g in eintraege:
-        if (g["konto_id"] == serie["konto_id"] and serie["kategorie_id"] and g["kategorie_id"] == serie["kategorie_id"]
-                and (g["betrag"] > 0) == (serie["betrag"] > 0)
-                and abs(g["betrag"] - serie["betrag"]) <= abs(serie["betrag"]) * SERIE_DECKUNG):
-            return True
-    return False
+def _abgedeckte(serien, eintraege):
+    """Nummern der Serien, die ein wiederkehrender Eintrag abdeckt. Jeder Eintrag deckt höchstens EINE Serie
+    (die mit dem nächstliegenden Betrag), sonst verschwände ein zweiter Vertrag derselben Kategorie mit."""
+    paare = sorted(
+        (abs(g["betrag"] - s["betrag"]), s["id"], g["id"]) for s in serien for g in eintraege
+        if g["konto_id"] == s["konto_id"] and s["kategorie_id"] and g["kategorie_id"] == s["kategorie_id"]
+        and (g["betrag"] > 0) == (s["betrag"] > 0) and abs(g["betrag"] - s["betrag"]) <= abs(s["betrag"]) * SERIE_DECKUNG)
+    weg, vergeben = set(), set()
+    for _abstand, serie_id, eintrag_id in paare:
+        if serie_id not in weg and eintrag_id not in vergeben:
+            weg.add(serie_id)
+            vergeben.add(eintrag_id)
+    return weg
 
 
 def serien_anpassen(con, tage):
@@ -149,11 +161,13 @@ def serien_anpassen(con, tage):
     serien = {r["id"]: r for r in con.execute("SELECT * FROM serien")}
     eintraege = [g for g in con.execute("SELECT * FROM geplant WHERE wiederholung > 0").fetchall()
                  if not str(g["text"]).startswith(KLEINGELD)]
+    vorhanden = {p.get("i") for posten in tage.values() for p in posten if p.get("a") in ("serie", "erwartet")}
+    abgedeckt = _abgedeckte([s for i, s in serien.items() if i in vorhanden], eintraege)
     for d, posten in tage.items():
         neu = []
         for p in posten:
             if p.get("a") in ("serie", "erwartet") and p.get("i") in serien:
-                if _abgedeckt(serien[p["i"]], eintraege):
+                if p["i"] in abgedeckt:
                     continue
                 a = ausnahme(con, "serie", p["i"], d)
                 if a and a["weg"]:
