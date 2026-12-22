@@ -122,6 +122,15 @@ customElements.whenDefined("finanzen-grid-card").then((cls) => {
           ok.disabled = true;
           termin("erledigt", {});
         });
+        if (!this.shadowRoot.getElementById("geplant-umbruch")) {   // schmal: Knöpfe unter das Datum
+          const stil = document.createElement("style");
+          stil.id = "geplant-umbruch";
+          stil.textContent = "br.um{display:none} @container (max-width:560px){ br.um{display:inline} }";
+          this.shadowRoot.appendChild(stil);
+        }
+        const um = document.createElement("br");
+        um.className = "um";
+        kopie.before(um);
         kopie.after(b);
         b.after(e);
         e.after(eur);

@@ -479,8 +479,9 @@ def uebersicht(con, heute=None):
                     "erledigt ist er, wenn dieser Zugang gebucht ist. "
                     f"Summe der angezeigten Einträge: {summe_text}") if zeilen
         else "Noch nichts eingetragen. Im Reiter Erfassen Konto, Art, Datum, Betrag und Text wählen und „Erfassen“ tippen.",
-        "spalten": [{"k": "datum", "t": "Datum", "w": "name", "fmt": "text",
-                     "aktion": {"label": "✕", "dienst": "pyscript.finanzen_geplant_loeschen"}},
+        # die ✕-Spalte steht getrennt: die Tabellenkarte zeigt eine Spalte mit „aktion“ nicht an
+        "spalten": [{"k": "datum", "t": "Datum", "fmt": "text"},
+                    {"aktion": {"label": "✕", "dienst": "pyscript.finanzen_geplant_loeschen"}},
                     {"k": "betrag", "t": "Betrag", "fmt": "eur", "w": "16%", "color": "diff"},
                     {"k": "text", "t": "Text", "txt": True, "fmt": "text", "w": "22%"},
                     {"k": "geteilt", "t": "Aufgeteilt", "txt": True, "fmt": "text", "w": "16%"},
