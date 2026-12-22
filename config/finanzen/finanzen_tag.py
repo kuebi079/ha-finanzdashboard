@@ -87,6 +87,14 @@ def _geplant_modul():
     return mod
 
 
+def _termin_modul():
+    pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finanzen_termin.py")
+    spec = importlib.util.spec_from_file_location("finanzen_termin_tag", pfad)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _geplant_teile_modul():
     pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finanzen_geplant_teile.py")
     spec = importlib.util.spec_from_file_location("finanzen_geplant_teile_tag", pfad)
@@ -485,6 +493,8 @@ def vorschau(con, heute=None):
                 if d == heute and any(p["a"] == "bank" and abs(p["b"] + betrag) < 0.001 for p in tage[d]):
                     continue
                 tage[d].append({"t": "Freitagssparen", "b": -float(betrag), "k": FREITAG_KATEGORIE, "a": "serie"})
+        # Serien: von geplanten Einträgen abgedeckte ausblenden, Ausnahmen je Termin anwenden
+        _termin_modul().serien_anpassen(con, tage)
         # Salden: rückwärts aus dem Bankstand, vorwärts aus den erwarteten Posten
         liste = []
         lauf = saldo

@@ -87,6 +87,15 @@ def _teile_aller(con):
         return None, {}
 
 
+def _termin():
+    """Modul finanzen_termin (Ausnahmen je Termin, verbrauchte Bankumsätze)."""
+    pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finanzen_termin.py")
+    spec = importlib.util.spec_from_file_location("finanzen_termin_gp", pfad)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _norm(text):
     return re.sub(r"[^a-z0-9]", "", (text or "").lower())
 
@@ -180,6 +189,7 @@ def datum_aendern(con, id, datum):
         raise GeplantFehler(f"Eintrag {id} existiert nicht (mehr)")
     con.execute("UPDATE geplant SET datum=? WHERE id=?", (d.isoformat(), int(id)))
     con.execute("UPDATE geplant SET datum=? WHERE kleingeld_zu=?", (d.isoformat(), int(id)))   # Kleingeld zieht mit
+    _termin().wieder_oeffnen(con, id, d)
     con.commit()
     return {"id": int(id), "datum": d.isoformat()}
 
@@ -278,14 +288,17 @@ def abgleichen(con, heute=None):
       1. exakter Betrag (alle Einträge),
       2. Empfänger: Einträge mit Stichwort (z. B. „octopus“) nehmen den Umsatz, dessen Gegenpartei/Verwendungszweck das Stichwort
          enthält, egal wie hoch der Betrag ist (schwankende Beträge); der Planbetrag bleibt in der Planung,
-      3. 3 % Toleranz für Wiederkehrende ohne Stichwort (Preisänderungen),
+      3. 3 % Toleranz für Wiederkehrende ohne Stichwort (Preisänderungen); hat der Eintrag eine Kategorie, darf die Buchung
+         keine andere Kategorie tragen (unzugeordnet ist erlaubt),
       4. Einmalige ohne exakten Treffer: Text der Vormerkung steckt in der Gegenpartei (Präfixe wie „VISA“ stören nicht) und der
          Betrag liegt innerhalb von TEXT_TOLERANZ_EUR / TEXT_TOLERANZ_PROZENT (Cent-Abweichung).
     Unter mehreren Treffern gewinnt der betragsnächste, bei Gleichstand der zeitlich nächste zum Termin."""
     _tabelle(con)
     heute = heute or dt.date.today()
-    benutzt, entfernt, erledigt = set(), [], set()
-    plaene = con.execute("SELECT * FROM geplant ORDER BY datum, id").fetchall()
+    termin = _termin()
+    termin.vorruecken(con)                              # erledigte/ausgelassene Termine überspringen
+    benutzt, entfernt, erledigt = termin.verbraucht(con), [], set()   # jeder Umsatz nur einmal, auch über Läufe hinweg
+    plaene = termin.mit_ausnahmen(con, con.execute("SELECT * FROM geplant ORDER BY datum, id").fetchall())
 
     def suche(g, modus):
         w = g["wiederholung"]
@@ -335,9 +348,12 @@ def abgleichen(con, heute=None):
                 and stichwort in _norm(f"{b['gegenpartei'] or ''} {b['verwendungszweck'] or ''}")]
         else:
             kandidaten = [b for b in con.execute(
-                """SELECT id, datum, betrag, gegenpartei FROM buchungen WHERE quelle='bank' AND konto_id=? AND datum BETWEEN ? AND ?
+                """SELECT id, datum, betrag, gegenpartei, kategorie_id FROM buchungen WHERE quelle='bank' AND konto_id=? AND datum BETWEEN ? AND ?
                    AND ABS(betrag-?)<=?""",
                 (konto, ab.isoformat(), bis.isoformat(), soll, toleranz)).fetchall() if b["id"] not in benutzt]
+            if modus == "toleranz" and g["kategorie_id"]:
+                # Nur gleiche oder noch fehlende Kategorie: sonst nimmt z. B. ein Sparplan (250 €) eine Kreditrate (248,90 €)
+                kandidaten = [b for b in kandidaten if not b["kategorie_id"] or b["kategorie_id"] == g["kategorie_id"]]
         # Kleingeld Plus: die Vormerkung nur gegen eine Kleingeld-Buchung, alle anderen Einträge nie gegen eine
         kg = _ist_kleingeld(g["text"])
         kandidaten = [b for b in kandidaten if _ist_kleingeld(b["gegenpartei"]) == kg]
@@ -348,6 +364,7 @@ def abgleichen(con, heute=None):
 
     def uebernehmen(g, treffer):
         benutzt.add(treffer["id"])
+        termin.merken(con, treffer["id"], g["id"])
         erledigt.add(g["id"])
         w = g["wiederholung"]
         d = _datum(g["datum"])
@@ -405,9 +422,10 @@ def posten(con, konto_id, heute, ende=None):
     ende = ende or heute + dt.timedelta(days=120)
     bk = _bankkal()
     ergebnis = []
+    termin = _termin()
     for g in con.execute("SELECT * FROM geplant WHERE konto_id=? ORDER BY datum, id", (konto_id,)).fetchall():
         d = _datum(g["datum"])
-        ergebnis.append((max(bk.naechster_bankarbeitstag(d), heute), g, d <= heute))   # Wochenende/Feiertag: nächster Bankarbeitstag
+        ergebnis.append((max(bk.naechster_bankarbeitstag(d), heute), g, d <= heute, d))   # Wochenende/Feiertag: nächster Bankarbeitstag
         w = g["wiederholung"]
         if w:
             k = 1
@@ -415,9 +433,19 @@ def posten(con, konto_id, heute, ende=None):
                 n = _plus_monate(d, k * w, d.day)
                 if n > ende:
                     break
-                ergebnis.append((bk.naechster_bankarbeitstag(n), g, False))
+                ergebnis.append((bk.naechster_bankarbeitstag(n), g, False, n))
                 k += 1
+    ergebnis = [(d, dict(g, betrag=b), v) for d, g, v, b in (_mit_betrag(con, termin, e) for e in ergebnis) if b is not None]
     return ergebnis
+
+
+def _mit_betrag(con, termin, eintrag):
+    d, g, vorgemerkt, soll = eintrag
+    a = termin.ausnahme(con, "geplant", g["id"], soll)
+    betrag = g["betrag"]
+    if a:
+        betrag = None if a["weg"] else (a["betrag"] if a["betrag"] is not None else betrag)
+    return d, g, vorgemerkt, betrag
 
 
 def _de(d):
@@ -432,7 +460,7 @@ def uebersicht(con, heute=None):
     zeilen = []
     bk = _bankkal()
     gt, geteilt = _teile_aller(con)
-    for g in con.execute("SELECT * FROM geplant ORDER BY datum, id").fetchall():
+    for g in _termin().mit_ausnahmen(con, con.execute("SELECT * FROM geplant ORDER BY datum, id").fetchall()):
         d = _datum(g["datum"])
         status = "vorgemerkt" if d <= heute else "geplant"
         bank = bk.naechster_bankarbeitstag(d)
@@ -450,13 +478,14 @@ def uebersicht(con, heute=None):
         "tab": f"Geplant ({len(zeilen)})", "titel": "Geplant & vorgemerkt",
         "hinweis": ("Einmalige Einträge verschwinden, sobald der echte Umsatz mit gleichem Betrag auf dem Konto "
                     "erscheint; wiederkehrende rücken dann zum nächsten Termin weiter. ✕ (zweimal tippen) löscht einen Eintrag, "
-                    "📅 ändert das Datum, ✎ setzt ein Empfänger-Stichwort (z. B. octopus): dann gilt ein Umsatz dieses Empfängers als erledigt, auch bei anderem Betrag. "
+                    "📅 ändert das Datum, € ändert den Betrag nur dieses Mal (Enter), ✓ markiert den Termin als erledigt, ✎ setzt ein Empfänger-Stichwort (z. B. octopus): dann gilt ein Umsatz dieses Empfängers als erledigt, auch bei anderem Betrag. "
                     "Ein Abgang auf einem Extra-Konto erscheint (wenn GEGENKONTO gepflegt ist) automatisch als Zugang auf dem Gegenkonto; "
                     "erledigt ist er, wenn dieser Zugang gebucht ist. "
                     f"Summe der angezeigten Einträge: {summe_text}") if zeilen
         else "Noch nichts eingetragen. Im Reiter Erfassen Konto, Art, Datum, Betrag und Text wählen und „Erfassen“ tippen.",
-        "spalten": [{"k": "datum", "t": "Datum", "w": "name", "fmt": "text",
-                     "aktion": {"label": "✕", "dienst": "pyscript.finanzen_geplant_loeschen"}},
+        # die ✕-Spalte steht getrennt: die Tabellenkarte zeigt eine Spalte mit „aktion“ nicht an
+        "spalten": [{"k": "datum", "t": "Datum", "fmt": "text"},
+                    {"aktion": {"label": "✕", "dienst": "pyscript.finanzen_geplant_loeschen"}},
                     {"k": "betrag", "t": "Betrag", "fmt": "eur", "w": "16%", "color": "diff"},
                     {"k": "text", "t": "Text", "txt": True, "fmt": "text", "w": "22%"},
                     {"k": "geteilt", "t": "Aufgeteilt", "txt": True, "fmt": "text", "w": "16%"},

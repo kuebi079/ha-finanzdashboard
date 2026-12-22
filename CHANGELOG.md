@@ -1,5 +1,15 @@
 # Änderungen
 
+## Dezember 2026 (Einzelne Termine korrigieren)
+
+- **Nur diesen Termin ändern:** In „Geplant & vorgemerkt“ setzt **€** den Betrag einmalig anders (leer = wieder wie geplant), **✓** (zweimal tippen) markiert den Termin als erledigt. Ein späteres 📅 mit dem alten Datum holt ihn zurück. Neue Dienste `finanzen_termin_aktion` (`erledigt`, `betrag`, `auslassen`, auch für erkannte Serien) und `finanzen_termin_buchungen`.
+- **Ein Bankumsatz zählt nur einmal:** Bisher galt das nur innerhalb eines Abgleichlaufs. Zwei Einträge mit demselben Empfänger-Stichwort konnten nacheinander denselben Umsatz verbrauchen.
+- **Keine doppelte Serie:** Eine erkannte Serie wird ausgeblendet, wenn ein wiederkehrender geplanter Eintrag sie abdeckt (gleiches Konto, gleiche Kategorie, Betrag höchstens 15 % auseinander).
+- **3-%-Toleranz:** Sie nimmt keine Buchung mehr, die eine andere Kategorie als der Eintrag trägt.
+- **Datum sichtbar:** Die Tabelle zeigt die Datumsspalte wieder; auf schmalen Bildschirmen stehen die Knöpfe darunter.
+
+**Beim Update beachten:** Vorher Datenbank sichern. Neu `finanzen/finanzen_termin.py` und `pyscript/finanzen_termin.py`, geändert `finanzen/finanzen_geplant.py`, `finanzen/finanzen_tag.py` und `www/finanzen-geplant-datum.js` kopieren, `?v=` der Ressource erhöhen, `pyscript.reload` mit `global_ctx: "*"`, danach `pyscript.finanzen_aktualisieren`, hart neu laden. Die neuen Tabellen legt das Modul selbst an. Test: `tests/test_termin.py`.
+
 ## Dezember 2026 (Bankkalender: Buchungen am nächsten Bankarbeitstag)
 
 - **Automatik:** Fällt eine Vormerkung, eine Serie, ein Simulator-Posten oder das Freitagssparen auf ein Wochenende oder einen Bankfeiertag, rechnen Tagesvorschau, Kontoverlauf, Simulator und der Abgleich mit dem nächsten Bankarbeitstag. Das eingegebene Wunschdatum bleibt gespeichert (Folgetermine einer Serie laufen weiter vom Wunschtag); nur das wirksame Datum rückt.

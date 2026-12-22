@@ -29,6 +29,8 @@ Datei: `/config/finanzen/finanzen.db`. Das ursprüngliche Schema (Version 1) ste
 |:--|:--|
 | `serien` | erkannte wiederkehrende Umsätze: Konto, Schlüssel (Gegenpartei), Betrag, Rhythmus (Monate, negativ = Tage), Tag, letzte Buchung, Anzahl, `gesperrt`, `ende_ab` (Datum, ab dem die Serie nicht mehr erwartet wird) |
 | `geplant` | geplante/vorgemerkte Umsätze: Konto, Datum, Betrag, Text, Kategorie, Wiederholung (0 = einmalig, 1, 3, 6, 12 Monate) |
+| `termin_ausnahme` | Ausnahme für genau einen Termin: Art (`geplant`/`serie`), Nummer, Termin, abweichender Betrag, `weg`, Bankumsatz |
+| `geplant_verbraucht` | Bankumsätze, die schon einen Termin erledigt haben |
 | `woche_ist` | von Hand überschriebene Wochen-Ist-Werte je Kategorie und Wochenstart |
 | `zuordnung` | Regeln für durchlaufende Umbuchungen (Konto, Namensmuster, Betrag/Betragsliste, Vorzeichen, Kategorie, Ziel) |
 | `paypal` | PayPal-Umsätze (**nicht** in `buchungen`, da kein echter Kontostand), Zahlungsart, Fälligkeit |
