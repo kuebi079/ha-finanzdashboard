@@ -189,6 +189,7 @@ def datum_aendern(con, id, datum):
         raise GeplantFehler(f"Eintrag {id} existiert nicht (mehr)")
     con.execute("UPDATE geplant SET datum=? WHERE id=?", (d.isoformat(), int(id)))
     con.execute("UPDATE geplant SET datum=? WHERE kleingeld_zu=?", (d.isoformat(), int(id)))   # Kleingeld zieht mit
+    _termin().wieder_oeffnen(con, id, d)
     con.commit()
     return {"id": int(id), "datum": d.isoformat()}
 

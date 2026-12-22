@@ -110,6 +110,16 @@ def test_serie_abgedeckt_und_ausnahmen():
     assert [p.get("i") for p in tage[d]] == [None]
 
 
+def test_datum_zurueck_holt_geloeschten_termin_wieder():
+    con = _db()
+    _plan(con, 27, "2026-12-24", -142.87, "Festnetz")
+    tm.aktion(con, "auslassen", "geplant", 27, "2026-12-24", heute=HEUTE)
+    assert _daten(con) == {27: "2027-01-24"}
+    gp.datum_aendern(con, 27, "2026-12-24")
+    gp.abgleichen(con, HEUTE)
+    assert _daten(con) == {27: "2026-12-24"}
+
+
 if __name__ == "__main__":
     for name, f in list(globals().items()):
         if name.startswith("test_"):

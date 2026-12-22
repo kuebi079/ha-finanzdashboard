@@ -126,6 +126,13 @@ def merken(con, bank_id, geplant_id=None):
                    SELECT id, datum, betrag, ?, ? FROM buchungen WHERE id=?""", (geplant_id, _jetzt(), bank_id))
 
 
+def wieder_oeffnen(con, id, ab):
+    """Datum von Hand geändert: „erledigt/gelöscht“ ab diesem Termin gilt nicht mehr (sonst rückt er sofort wieder vor)."""
+    _tabellen(con)
+    grenze = (_datum(ab) - dt.timedelta(days=NAEHE_TAGE)).isoformat()
+    con.execute("DELETE FROM termin_ausnahme WHERE art='geplant' AND ref_id=? AND weg=1 AND termin>=?", (int(id), grenze))
+
+
 # --------------------------------------------------------------------------- Haken für finanzen_tag
 def _abgedeckt(serie, eintraege):
     for g in eintraege:
