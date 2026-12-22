@@ -39,14 +39,14 @@ pruefe("gleich_bis: Linie bleibt gleich", s._gleich_bis(liste, [5, 3, 1, 1, 1, 9
 pruefe("gleich_bis: Endgrenze", s._gleich_bis(liste, [5, 3, 1, 1, 1, 1], 2, 5) == 5)
 # Gehaltsregel: Zahlung ab Tag 20 gilt den Planbetrag des Folgemonats
 tag._PLAN_CACHE.clear()
-tag._PLAN_CACHE[(2027, 1)] = {"gehalt": 4824.53}
-serie = {"betrag": 5201.53, "kategorie_id": "gehalt"}
+tag._PLAN_CACHE[(2027, 1)] = {"gehalt": 3100.00}
+serie = {"betrag": 3300.00, "kategorie_id": "gehalt"}
 kat = {"gehalt": "Gehalt", "x": "Sonstiges"}
-pruefe("Dezember-Gehalt = Januar-Plan", tag._serienbetrag(None, serie, D("2026-12-29"), kat) == 4824.53)
-pruefe("Gehalt vor Tag 20 bleibt", tag._serienbetrag(None, serie, D("2026-12-15"), kat) == 5201.53)
-pruefe("andere Kategorie bleibt", tag._serienbetrag(None, {"betrag": 5201.53, "kategorie_id": "x"}, D("2026-12-29"), kat) == 5201.53)
+pruefe("Dezember-Gehalt = Januar-Plan", tag._serienbetrag(None, serie, D("2026-12-29"), kat) == 3100.00)
+pruefe("Gehalt vor Tag 20 bleibt", tag._serienbetrag(None, serie, D("2026-12-15"), kat) == 3300.00)
+pruefe("andere Kategorie bleibt", tag._serienbetrag(None, {"betrag": 3300.00, "kategorie_id": "x"}, D("2026-12-29"), kat) == 3300.00)
 pruefe("Ausgabe bleibt", tag._serienbetrag(None, {"betrag": -50.0, "kategorie_id": "gehalt"}, D("2026-12-29"), kat) == -50.0)
 tag._PLAN_CACHE[(2027, 2)] = {}
-pruefe("ohne Planbetrag bleibt der Serienbetrag", tag._serienbetrag(None, serie, D("2027-01-29"), kat) == 5201.53)
+pruefe("ohne Planbetrag bleibt der Serienbetrag", tag._serienbetrag(None, serie, D("2027-01-29"), kat) == 3300.00)
 print(f"FEHLER: {FEHLER}")
 sys.exit(1 if FEHLER else 0)
