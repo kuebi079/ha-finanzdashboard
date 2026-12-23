@@ -8,6 +8,9 @@ Die Tabelle geplant_plan ordnet einem Eintrag eine Quelle zu (Spalte kategorie_i
   rest:<kategorie>   wie oben, zusätzlich abzüglich der erkannten Serien: der Eintrag zeigt nur, was E&A
                      mehr enthält als die Vorschau sonst schon zeigt (nur monatliche Einträge).
   zeile:<nummer>     Wert einer Zeile der Fachtabellen im Fälligkeitsmonat (auch quartals- oder jahresweise).
+                     „zeile:60+61+62“ = Summe mehrerer Zeilen (eine Abbuchung), „zeile:59-5.13“ = Zeile abzüglich
+                     eines festen Anteils, den die Bank getrennt bucht.
+  tabelle:<id>       Summe aller Zeilen einer Fachtabelle im Fälligkeitsmonat.
 
 Planwert 0 (oder Rest 0): der Termin erscheint nicht. Fehlt der Planwert ganz, bleibt der gespeicherte Betrag.
 """
@@ -20,6 +23,11 @@ import sqlite3
 DDL = "CREATE TABLE IF NOT EXISTS geplant_plan (geplant_id INTEGER PRIMARY KEY, kategorie_id TEXT NOT NULL)"
 REST = "rest:"
 ZEILE = "zeile:"
+TABELLE = "tabelle:"
+
+
+def _aus_tabellen(q):
+    return q.startswith((ZEILE, TABELLE))
 
 
 def _quelle(con, geplant_id):
@@ -31,7 +39,7 @@ def _quelle(con, geplant_id):
 def _kategorie(con, geplant_id):
     """Kategorie der Verknüpfung (für den Abgleich); None ohne Verknüpfung oder bei einer Tabellenzeile."""
     q = _quelle(con, geplant_id)
-    if not q or q.startswith(ZEILE):
+    if not q or _aus_tabellen(q):
         return None
     return q[len(REST):] if q.startswith(REST) else q
 
@@ -42,10 +50,29 @@ def _faellig(anker, intervall, datum):
     return ((datum.year - anker.year) * 12 + datum.month - anker.month) % intervall == 0
 
 
-def _zeilenwert(con, zeile_id, datum):
-    r = con.execute("SELECT betrag FROM fach_werte WHERE zeile_id=? AND jahr=? AND monat=?",
-                    (zeile_id, datum.year, datum.month)).fetchone()
-    return None if not r or r[0] is None else r[0]
+def _zeilen(angabe):
+    """„60+61-5.13“ → ([60, 61], 5.13)."""
+    teile, _, abzug = angabe.partition("-")
+    return [int(t) for t in teile.split("+")], float(abzug) if abzug else 0.0
+
+
+def _summe(con, bedingung, parameter, datum):
+    """Summe der Monatswerte sichtbarer Zeilen; 0 wenn alle entfernt sind, None ohne Werte für den Monat."""
+    zeilen = con.execute(f"""SELECT w.betrag, z.aktiv, z.bis_jahr FROM fach_werte w JOIN fach_zeilen z ON z.id=w.zeile_id
+                             WHERE {bedingung} AND w.jahr=? AND w.monat=?""",
+                         (*parameter, datum.year, datum.month)).fetchall()
+    werte = [z["betrag"] for z in zeilen if z["betrag"] is not None]
+    if not werte:
+        return None
+    return sum(z["betrag"] or 0 for z in zeilen if z["aktiv"] and (z["bis_jahr"] is None or z["bis_jahr"] >= datum.year))
+
+
+def _tabellenwert(con, q, datum):
+    if q.startswith(TABELLE):
+        return _summe(con, "z.tabelle_id=?", (q[len(TABELLE):],), datum)
+    nummern, abzug = _zeilen(q[len(ZEILE):])
+    wert = _summe(con, f"z.id IN ({','.join('?' * len(nummern))})", tuple(nummern), datum)
+    return None if wert is None else max(wert - abzug, 0.0)
 
 
 def _andere(con, g, kat, datum):
@@ -58,9 +85,9 @@ def _andere(con, g, kat, datum):
         if not _faellig(dt.date.fromisoformat(e["datum"][:10]), e["wiederholung"], datum):
             continue
         q = _quelle(con, e["id"])
-        if q and not q.startswith(ZEILE):
+        if q and not _aus_tabellen(q):
             continue                       # anderer Kategorie- oder Rest-Eintrag: nicht gegenseitig abziehen
-        wert = _zeilenwert(con, int(q[len(ZEILE):]), datum) if q else None
+        wert = _tabellenwert(con, q, datum) if q else None
         summe += abs(e["betrag"] if wert is None else wert)
     return summe
 
@@ -98,8 +125,8 @@ def betrag_fuer(con, g, datum):
     q = _quelle(con, g["id"])
     if not q:
         return g["betrag"]
-    if q.startswith(ZEILE):
-        wert = _zeilenwert(con, int(q[len(ZEILE):]), datum)
+    if _aus_tabellen(q):
+        wert = _tabellenwert(con, q, datum)
     else:
         if g["wiederholung"] != 1:
             return g["betrag"]
@@ -137,10 +164,15 @@ def _quelle_aus(con, g, angabe):
     """Eingabe („Kategorie“, „rest:Kategorie“, „zeile:12“) prüfen und in die gespeicherte Form bringen."""
     angabe = str(angabe).strip()
     if angabe.startswith(ZEILE):
-        nr = int(angabe[len(ZEILE):])
-        if not con.execute("SELECT 1 FROM fach_werte WHERE zeile_id=?", (nr,)).fetchone():
-            raise ValueError(f"Unbekannte Tabellenzeile: {nr}")
-        return f"{ZEILE}{nr}"
+        nummern, _ = _zeilen(angabe[len(ZEILE):])
+        for nr in nummern:
+            if not con.execute("SELECT 1 FROM fach_werte WHERE zeile_id=?", (nr,)).fetchone():
+                raise ValueError(f"Unbekannte Tabellenzeile: {nr}")
+        return angabe
+    if angabe.startswith(TABELLE):
+        if not con.execute("SELECT 1 FROM fach_zeilen WHERE tabelle_id=?", (angabe[len(TABELLE):],)).fetchone():
+            raise ValueError(f"Unbekannte Fachtabelle: {angabe[len(TABELLE):]}")
+        return angabe
     vor = REST if angabe.startswith(REST) else ""
     name = angabe[len(vor):]
     k = con.execute("SELECT id FROM kategorien WHERE id=? OR name=?", (name, name)).fetchone()

@@ -4,6 +4,8 @@ import importlib.util
 import sqlite3
 from pathlib import Path
 
+import pytest
+
 ORDNER = Path(__file__).resolve().parents[1] / "config" / "finanzen"
 
 
@@ -26,6 +28,7 @@ def _db():
         CREATE TABLE kategorien(id TEXT PRIMARY KEY, name TEXT);
         CREATE TABLE plan(jahr INT, monat INT, kategorie_id TEXT, betrag REAL);
         CREATE TABLE fach_werte(zeile_id INT, jahr INT, monat INT, betrag REAL);
+        CREATE TABLE fach_zeilen(id INT, tabelle_id TEXT, aktiv INT DEFAULT 1, bis_jahr INT);
         CREATE TABLE buchungen(id INTEGER PRIMARY KEY, konto_id, datum, betrag, gegenpartei,
                                verwendungszweck, quelle, kategorie_id);
         CREATE TABLE serien(id INTEGER PRIMARY KEY, konto_id, kategorie_id, betrag REAL, intervall INT,
@@ -117,6 +120,7 @@ def test_rest_ohne_differenz_entfaellt():
 def test_tabellenzeile_gilt_fuer_jaehrliche_eintraege():
     con = _db()
     _eintrag(con, 1, -200.0, kat="vers", w=12, datum="2027-09-15", konto="gk")
+    con.execute("INSERT INTO fach_zeilen(id, tabelle_id) VALUES(9,'v')")
     con.execute("INSERT INTO fach_werte VALUES(9,2027,9,240.0)")
     pl.verknuepfen(con, 1, "zeile:9")
     assert _g(con, 1)["betrag"] == -240.0
@@ -142,3 +146,44 @@ def test_rest_zaehlt_eine_vom_eintrag_abgedeckte_serie_nicht_doppelt():
     _plan(con, "vers", 110.0)
     pl.verknuepfen(con, 1, "rest:vers")
     assert _wert(con, 1) == -10.0
+
+
+def _zeilen(con, *zeilen):
+    """(zeile_id, tabelle, betrag, bis_jahr) mit dem Betrag im Januar 2027."""
+    for nr, tid, betrag, bis in zeilen:
+        con.execute("INSERT INTO fach_zeilen(id, tabelle_id, bis_jahr) VALUES(?,?,?)", (nr, tid, bis))
+        con.execute("INSERT INTO fach_werte VALUES(?,2027,1,?)", (nr, betrag))
+
+
+def test_mehrere_zeilen_ergeben_eine_abbuchung():
+    con = _db()
+    _eintrag(con, 1, -1.0, datum="2027-01-04")
+    _zeilen(con, (1, "v", 80.0, None), (2, "v", 7.5, None), (3, "v", 7.5, None))
+    pl.verknuepfen(con, 1, "zeile:1+2+3")
+    assert _g(con, 1)["betrag"] == -95.0
+
+
+def test_zeile_minus_fester_anteil():
+    con = _db()
+    _eintrag(con, 1, -1.0)
+    _zeilen(con, (1, "v", 60.0, None))
+    pl.verknuepfen(con, 1, "zeile:1-4.5")
+    assert _wert(con, 1) == -55.5
+
+
+def test_ganze_tabelle_ohne_entfernte_zeilen():
+    con = _db()
+    _eintrag(con, 1, -1.0, w=3, datum="2027-01-15")
+    _zeilen(con, (1, "stadt", 100.0, None), (2, "stadt", 20.0, None), (3, "stadt", 9.0, 2026), (4, "andere", 5.0, None))
+    pl.verknuepfen(con, 1, "tabelle:stadt")
+    assert _g(con, 1)["betrag"] == -120.0
+    assert pl._kategorie(con, 1) is None
+
+
+def test_unbekannte_zeile_oder_tabelle_wird_abgelehnt():
+    con = _db()
+    _eintrag(con, 1, -1.0)
+    _zeilen(con, (1, "v", 80.0, None))
+    for angabe in ("zeile:1+9", "tabelle:nix", "zeile:"):
+        with pytest.raises(ValueError):
+            pl.verknuepfen(con, 1, angabe)
