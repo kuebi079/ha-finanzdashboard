@@ -129,7 +129,7 @@ def uebersicht():
              "<tr><td>Einnahmen</td><td align=\"right\">{{ eur(state_attr(s, 'einnahmen')) }}</td><td align=\"right\">"
              "{{ eur(g.einnahme.ist) if g.einnahme is defined else '–' }}</td></tr><tr><td>Fixkosten & Umbuchungen</td>"
              "<td align=\"right\">{{ eur(state_attr(s, 'fixkosten')) }}</td><td></td></tr><tr><td><b>Frei verfügbar</b></td>"
-             "<td align=\"right\"><b>{{ eur(state_attr(s, 'frei_verfuegbar')) }}</b></td><td></td></tr><tr><td>Variable Ausgaben</td>"
+             "<td align=\"right\"><b>{{ eur(state_attr(s, 'frei_verfuegbar')) }}</b></td><td></td></tr><tr><td><b>Spielraum (inkl. pers. Budget)</b></td><td align=\"right\"><b>{{ eur(state_attr(s, 'spielraum')) }}</b></td><td></td></tr><tr><td>Variable Ausgaben</td>"
              "<td align=\"right\">{{ eur(state_attr(s, 'variabel_plan')) }}</td><td align=\"right\">{{ eur(state_attr(s, 'variabel_ist')) }}</td></tr>"
              "<tr><td><b>Rest</b></td><td align=\"right\"><b>{{ eur(state_attr(s, 'rest_nach_variabel')) }}</b></td><td></td></tr></table>")
     salden = ("{% from 'finanzen.jinja' import eur %}{% set sal = state_attr('sensor.finanzen_monat', 'salden') %}"
@@ -466,7 +466,7 @@ Hinweis: Bei Tabellen mit Durchschnitt (Abos, Rückstellungen …) wird der Jahr
     """<details>
 <summary><b>📖 2 · Ergebnis lesen</b> (tippen zum Aufklappen)</summary>
 
-**Frei verfügbar** (je Monat): Einnahmen minus Fixkosten laut Plan (wie E&A), heute und mit Planspiel, dazu *Unterschied*, *Pro Woche*, *Zum Vormonat* und *Rest nach Lebenshaltung* (nach den geplanten variablen Ausgaben).
+**Spielraum** (je Monat): Einnahmen minus Fixkosten laut Plan, ohne Abzug des persönlichen Budgets (wie E&A), heute und mit Planspiel, dazu *Unterschied*, *Pro Woche*, *Zum Vormonat* und *Rest nach Lebenshaltung* (nach den geplanten variablen Ausgaben).
 
 **Gesamtausgaben** (der umgekehrte Blick): Fixkosten und Gesamtausgaben heute und mit Planspiel. + heißt: du gibst mehr aus, − heißt weniger.
 
