@@ -8,6 +8,7 @@
 - Wer in einer Fachtabelle einen Wert ändert, überschreibt damit auch von Hand gesetzte E&A-Zellen der betroffenen Monate.
 - Eine Vorschau-Zeile kann der Summe mehrerer Tabellenzeilen, einer ganzen Tabelle oder einer Zeile abzüglich eines festen Anteils folgen.
 - Regelmäßige Abbuchungen zum Monatsletzten (Ultimo) werden erkannt und auf den letzten Bankarbeitstag zurückgelegt statt vorwärts.
+- **Silvester:** Der 31.12. zählt nicht mehr als Bankarbeitstag (laut ING-Preisverzeichnis kein Geschäftstag). Das ersetzt die frühere Angabe im Eintrag zum Bankkalender.
 - E&A zeigt je Monat den Spielraum nach Fixkosten (das persönliche Budget zählt dazu, variable Ausgaben sind noch nicht abgezogen).
 
 ## Dezember 2026 (Einzelne Termine korrigieren)
