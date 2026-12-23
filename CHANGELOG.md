@@ -1,5 +1,11 @@
 # Änderungen
 
+## Dezember 2026 (Vorschau folgt E&A und Fachtabellen)
+
+- **Verknüpfte Einträge:** `pyscript.finanzen_geplant_plan` koppelt einen geplanten Eintrag an den Plan einer Kategorie (abzüglich der anderen Einträge derselben Kategorie und desselben Kontos), an den Rest nach Einträgen und Serien (`rest:Kategorie`) oder an eine Zeile einer Fachtabelle (`zeile:Nummer`, auch jährlich). Planwert 0: der Termin erscheint nicht.
+
+**Beim Update beachten:** Vorher Datenbank sichern. Neu `finanzen/finanzen_geplant_plan.py`, geändert `finanzen/finanzen_geplant.py`, `finanzen/finanzen_termin.py` und `pyscript/finanzen_geplant.py`, danach `pyscript.reload` mit `global_ctx: "*"`. Test: `tests/test_plan.py`.
+
 ## Dezember 2026 (Einzelne Termine korrigieren)
 
 - **Nur diesen Termin ändern:** In „Geplant & vorgemerkt“ setzt **€** den Betrag einmalig anders (leer = wieder wie geplant), **✓** (zweimal tippen) markiert den Termin als erledigt. Ein späteres 📅 mit dem alten Datum holt ihn zurück. Neue Dienste `finanzen_termin_aktion` (`erledigt`, `betrag`, `auslassen`, auch für erkannte Serien) und `finanzen_termin_buchungen`.
