@@ -59,6 +59,8 @@
     rows.push({art: "kenn", name: "Summe fixe Ausgaben", werte: k.fixkosten, jahrWert: summe2(k.fixkosten), fett: true});
     rows.push({art: "kenn", name: "Aus Gehalt frei verfügbar", werte: k.frei_verfuegbar,
       jahrWert: summe2(k.frei_verfuegbar), fett: true});
+    if (k.spielraum) rows.push({art: "kenn", name: "Spielraum nach Fixkosten (inkl. persönliches Budget)", werte: k.spielraum,
+      jahrWert: summe2(k.spielraum), fett: true});
     rows.push({art: "kenn", name: "Wochenbudget", werte: k.wochenbudget, jahrWert: "", kursiv: true});
     for (const z of zeilen || []) {
       if (z.gruppe === "variabel" && z.summe_plan) {

@@ -5,7 +5,8 @@ Ablage in HA: /config/finanzen/finanzen_bankkalender.py
 Buchungen, die auf ein Wochenende oder einen Bankfeiertag fallen, führt die Bank am nächsten Bankarbeitstag aus.
 Maßgeblich ist der TARGET-Kalender der EZB (gilt für SEPA-Überweisungen und -Lastschriften, auch bei der Bundesbank):
 Samstag, Sonntag sowie Neujahr (1.1.), Karfreitag, Ostermontag, Tag der Arbeit (1.5.), 1. und 2. Weihnachtstag
-(25./26.12.). Heiligabend und Silvester sind Bankarbeitstage. Landesfeiertage (3.10., Himmelfahrt, Pfingstmontag,
+(25./26.12.). Heiligabend ist Bankarbeitstag. Silvester ist in TARGET offen, bei Banken wie der ING laut
+Preisverzeichnis aber kein Geschäftstag und zählt deshalb nicht. Landesfeiertage (3.10., Himmelfahrt, Pfingstmontag,
 Fronleichnam, Weihnachtsfeiertage ausgenommen) sind für den Zahlungsverkehr normale Bankarbeitstage.
 Reine Rechenfunktionen ohne Datenbank, nur Standardbibliothek.
 """
@@ -39,6 +40,7 @@ def bankfeiertage(jahr):
         dt.date(jahr, 5, 1): "Tag der Arbeit",
         dt.date(jahr, 12, 25): "1. Weihnachtstag",
         dt.date(jahr, 12, 26): "2. Weihnachtstag",
+        dt.date(jahr, 12, 31): "Silvester",
     }
 
 

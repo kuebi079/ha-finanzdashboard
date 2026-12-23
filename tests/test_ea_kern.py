@@ -119,3 +119,30 @@ def test_manueller_wert_wird_ueberschrieben(k, con):
     con.execute("UPDATE plan SET quelle='manuell', betrag=650 WHERE jahr=2027 AND monat=4 AND kategorie_id='miete'")
     k["ea_planwert_setzen"](con, 2027, 4, "miete", 700.0, False, heute=HEUTE)
     assert plan(con, 2027)[4] == (700.0, "manuell")
+
+
+def test_spielraum_zaehlt_persoenliches_budget_nicht_als_fixkosten(con):
+    con.execute("INSERT INTO kategorien VALUES ('gehalt','Gehalt','einnahme',1,1,NULL), "
+                "('persoenliches_budget','persönliches Budget','fixkosten',30,1,NULL)")
+    for m in range(1, 13):
+        con.execute("INSERT INTO plan VALUES (2027,?,'gehalt',3000,'excel',NULL), (2027,?,'persoenliches_budget',200,'excel',NULL)", (m, m))
+    con.executescript("""CREATE TABLE konten (id TEXT PRIMARY KEY, typ TEXT);
+        CREATE TABLE buchungen (id INTEGER PRIMARY KEY, konto_id TEXT, datum TEXT, betrag REAL, kategorie_id TEXT);""")
+    k = kern.ea_jahr(con, 2027)["kennzahlen"]
+    assert k["frei_verfuegbar"][0] == 3000 - 800 - 100 - 200
+    assert k["spielraum"][0] == 3000 - 800 - 100
+
+
+def test_rest_nach_variablen_rechnet_ab_spielraum(con):
+    con.execute("INSERT INTO kategorien VALUES ('gehalt','Gehalt','einnahme',1,1,NULL), "
+                "('persoenliches_budget','persönliches Budget','fixkosten',30,1,NULL), "
+                "('essen','Lebensmittel','variabel',40,1,NULL)")
+    for m in range(1, 13):
+        con.execute("INSERT INTO plan VALUES (2027,?,'gehalt',3000,'excel',NULL), (2027,?,'persoenliches_budget',200,'excel',NULL), "
+                    "(2027,?,'essen',433,'excel',NULL)", (m, m, m))
+    con.executescript("""CREATE TABLE konten (id TEXT PRIMARY KEY, typ TEXT);
+        CREATE TABLE buchungen (id INTEGER PRIMARY KEY, konto_id TEXT, datum TEXT, betrag REAL, kategorie_id TEXT);""")
+    k = kern.ea_jahr(con, 2027)["kennzahlen"]
+    spielraum = 3000 - 800 - 100
+    assert k["rest"][0] == spielraum - 433
+    assert k["wochenbudget"][0] == round(spielraum / 4.33, 2)

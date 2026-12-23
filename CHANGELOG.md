@@ -1,5 +1,22 @@
 # Änderungen
 
+## Unveröffentlicht
+
+- Simulator: Die App-Schnittstelle liefert je simuliertem Umsatz die Termine, damit die Kontovorschau sie einzeln zeigen kann.
+
+## Dezember 2026 (Vorschau folgt E&A und Fachtabellen)
+
+- **Verknüpfte Einträge:** `pyscript.finanzen_geplant_plan` koppelt einen geplanten Eintrag an den Plan einer Kategorie (abzüglich der anderen Einträge derselben Kategorie und desselben Kontos), an den Rest nach Einträgen und Serien (`rest:Kategorie`) oder an eine Zeile einer Fachtabelle (`zeile:Nummer`, auch jährlich). Planwert 0: der Termin erscheint nicht.
+
+**Beim Update beachten:** Vorher Datenbank sichern. Neu `finanzen/finanzen_geplant_plan.py`, geändert `finanzen/finanzen_geplant.py`, `finanzen/finanzen_termin.py` und `pyscript/finanzen_geplant.py`, danach `pyscript.reload` mit `global_ctx: "*"`. Test: `tests/test_plan.py`.
+- Wer in einer Fachtabelle einen Wert ändert, überschreibt damit auch von Hand gesetzte E&A-Zellen der betroffenen Monate.
+- Eine Vorschau-Zeile kann der Summe mehrerer Tabellenzeilen, einer ganzen Tabelle oder einer Zeile abzüglich eines festen Anteils folgen.
+- Regelmäßige Abbuchungen zum Monatsletzten (Ultimo) werden erkannt und auf den letzten Bankarbeitstag zurückgelegt statt vorwärts.
+- **Silvester:** Der 31.12. zählt nicht mehr als Bankarbeitstag (laut ING-Preisverzeichnis kein Geschäftstag). Das ersetzt die frühere Angabe im Eintrag zum Bankkalender.
+- **Frei verfügbar und Planspiel:** Die Kachel „Frei verfügbar (Monat)“ und das Planspiel rechnen ebenfalls ab dem Spielraum.
+- **Rest nach variablen Ausgaben:** Wochenbudget und Rest rechnen ab dem Spielraum (inkl. persönliches Budget), nicht mehr ab „frei verfügbar“.
+- E&A zeigt je Monat den Spielraum nach Fixkosten (das persönliche Budget zählt dazu, variable Ausgaben sind noch nicht abgezogen).
+
 ## Dezember 2026 (Einzelne Termine korrigieren)
 
 - **Nur diesen Termin ändern:** In „Geplant & vorgemerkt“ setzt **€** den Betrag einmalig anders (leer = wieder wie geplant), **✓** (zweimal tippen) markiert den Termin als erledigt. Ein späteres 📅 mit dem alten Datum holt ihn zurück. Neue Dienste `finanzen_termin_aktion` (`erledigt`, `betrag`, `auslassen`, auch für erkannte Serien) und `finanzen_termin_buchungen`.

@@ -14,6 +14,8 @@ VIRTUELLE_TYPEN = ("bargeld", "karte")   # Bargeld/Karten ohne Bankanbindung: z√
 AUSGABE_GRUPPEN = ("fixkosten", "gk_umlage", "rueckstellung", "sparen", "kredit", "erstattung")
 # Kategorien, deren Zahlungseingang im Vormonat (vorletzter Arbeitstag) zum Budget des Folgemonats z√§hlt
 VERSATZ_KATEGORIEN = ("gehalt",)
+# Kategorien, die in E&A bei den Fixkosten stehen, aber Teil des Spielraums sind
+SPIELRAUM_KATEGORIEN = ("persoenliches_budget",)
 GRUPPEN_NAMEN = {
     "einnahme": "Einnahmen",
     "fixkosten": "Fixkosten",
@@ -528,9 +530,10 @@ def monatsdetail(con, jahr, monat, prog=None):
         "einnahmen": round(ein, 2),
         "fixkosten": round(fix, 2),
         "frei_verfuegbar": round(ein - fix, 2),
+        "spielraum": round(ein - fix + sum(plan.get(k) or 0 for k in SPIELRAUM_KATEGORIEN), 2),
         "variabel_plan": round(var_plan, 2),
         "variabel_ist": round(var_ist, 2),
-        "rest_nach_variabel": round(ein - fix - var_plan, 2),
+        "rest_nach_variabel": round(ein - fix + sum(plan.get(k) or 0 for k in SPIELRAUM_KATEGORIEN) - var_plan, 2),
         "gruppen": {g: {"name": GRUPPEN_NAMEN.get(g, g), "plan": round(v["plan"], 2),
                         "ist": round(v["ist"], 2)} for g, v in gruppen.items()},
         "kategorien": zeilen,
@@ -569,14 +572,16 @@ def ea_jahr(con, jahr):
     fix = summe(AUSGABE_GRUPPEN)
     var = summe(("variabel",))
     frei = [round(e - f, 2) for e, f in zip(ein, fix)]
+    spielraum = [round(f + sum((zeilen[k]["plan"][i] or 0) for k in SPIELRAUM_KATEGORIEN if k in zeilen), 2)
+                 for i, f in enumerate(frei)]
     return {
         "jahr": jahr,
         "zeilen": liste,
         "kennzahlen": {
-            "einnahmen": ein, "fixkosten": fix, "frei_verfuegbar": frei,
-            "wochenbudget": [round(x / 4.33, 2) for x in frei],
+            "einnahmen": ein, "fixkosten": fix, "frei_verfuegbar": frei, "spielraum": spielraum,
+            "wochenbudget": [round(x / 4.33, 2) for x in spielraum],
             "variabel_plan": var,
-            "rest": [round(f - v, 2) for f, v in zip(frei, var)],
+            "rest": [round(s - v, 2) for s, v in zip(spielraum, var)],
         },
     }
 

@@ -5,6 +5,7 @@ DB = "/config/finanzen/finanzen.db"
 PFAD = "/config/finanzen/finanzen_geplant.py"
 PFAD_KAT = "/config/finanzen/finanzen_geplant_kat.py"
 PFAD_GK = "/config/finanzen/finanzen_gegenkonto.py"
+PFAD_PLAN = "/config/finanzen/finanzen_geplant_plan.py"
 SENSOR = "sensor.finanzen_geplant"
 F_DATUM = "input_datetime.finanzen_buchung_datum"
 F_BETRAG = "input_number.finanzen_buchung_betrag"
@@ -39,6 +40,7 @@ def _lade_tolerant(pfad):
 
 gp = task.executor(_lade, PFAD)
 kt = task.executor(_lade, PFAD_KAT)
+pl = task.executor(_lade, PFAD_PLAN)
 gk = task.executor(_lade_tolerant, PFAD_GK)
 
 
@@ -245,5 +247,23 @@ description: Ordnet alle geplanten und vorgemerkten Umsätze automatisch einer K
 """
     r = _k("kategorisieren")
     log.info(f"Finanzen-Geplant: ohne Kategorie bleiben {r['offen']}")
+    service.call("pyscript", "finanzen_tage_aktualisieren")
+    _sensor()
+
+
+@service
+def finanzen_geplant_plan(id=None, kategorie=None):
+    """yaml
+name: Geplanten Umsatz mit E&A oder Fachtabelle verknüpfen
+description: Der Betrag folgt dann der Quelle. Kategorie = Plan der Kategorie (abzüglich anderer Einträge), rest:Kategorie = nur der Rest nach Einträgen und Serien, zeile:Nummer = Zeile einer Fachtabelle (60+61 = Summe, 59-5.00 = abzüglich festem Anteil), tabelle:ID = ganze Fachtabelle, leer = Verknüpfung lösen.
+fields:
+  id: {description: "Nummer des Eintrags", selector: {number: {min: 1, max: 99999}}}
+  kategorie: {description: "Kategorie, rest:Kategorie, zeile:Nummer oder tabelle:ID", selector: {text: {}}}
+"""
+    try:
+        r = task.executor(pl.ausfuehren, DB, "verknuepfen", int(float(id)), kategorie)
+    except Exception as err:
+        raise HomeAssistantError(f"Geplant: {err}")
+    log.info(f"Finanzen-Geplant: Verknüpfung {r}")
     service.call("pyscript", "finanzen_tage_aktualisieren")
     _sensor()

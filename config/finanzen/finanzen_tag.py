@@ -60,6 +60,19 @@ def _plus_monate(datum, n, tag):
     return dt.date(j, m, min(tag, calendar.monthrange(j, m)[1]))
 
 
+ULTIMO = 31   # Serien-Tag „letzter Bankarbeitstag des Monats“
+ULTIMO_BELEGE = 3
+
+
+def _ultimo(jahr, monat):
+    """Letzter Bankarbeitstag eines Monats."""
+    bk = _bankkal()
+    d = dt.date(jahr, monat, calendar.monthrange(jahr, monat)[1])
+    while not bk.ist_bankarbeitstag(d):
+        d -= dt.timedelta(days=1)
+    return d
+
+
 def _norm(text):
     """Vergleichsform: nur Buchstaben und Ziffern (macht 'CO. KG' und 'CO.KG' gleich)."""
     return re.sub(r"[^a-z0-9]", "", (text or "").lower())
@@ -153,10 +166,11 @@ def _serie_aus(eintraege):
     if any(abs(d - m * 30.44) > toleranz for d in diffs):
         return None
     betraege = [e["betrag"] for e in eintraege[-3:]]
+    ultimo = len(daten) >= ULTIMO_BELEGE and all(d == _ultimo(d.year, d.month) for d in daten[-ULTIMO_BELEGE:])
     return {
         "betrag": round(statistics.median(betraege), 2),
         "intervall": m,
-        "tag": int(statistics.median([d.day for d in letzte_daten])),
+        "tag": ULTIMO if ultimo else int(statistics.median([d.day for d in letzte_daten])),
         "letzte": daten[-1].isoformat(),
         "anzahl": len(daten),
         "name": eintraege[-1]["gegenpartei"] or eintraege[-1]["verwendungszweck"] or "?",
@@ -368,7 +382,10 @@ def _naechste_vorkommen(serie, heute, ende):
         d = letzte + dt.timedelta(days=k * -m) if m < 0 else _plus_monate(letzte, k * m, tag)
         if d > ende:
             break
-        d = bk.naechster_bankarbeitstag(d)   # Wochenende/Bankfeiertag: Bank bucht am nächsten Bankarbeitstag
+        if m > 0 and tag == ULTIMO:
+            d = _ultimo(d.year, d.month)     # Ultimo-Abbuchung rückt zurück, nicht vor
+        else:
+            d = bk.naechster_bankarbeitstag(d)   # Wochenende/Bankfeiertag: Bank bucht am nächsten Bankarbeitstag
         if d > ende:
             break
         if d >= heute:

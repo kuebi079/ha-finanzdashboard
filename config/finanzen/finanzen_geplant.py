@@ -75,6 +75,15 @@ def _tabelle(con):
         con.execute("ALTER TABLE geplant ADD COLUMN kleingeld_zu INTEGER")
 
 
+def _plan():
+    """Modul finanzen_geplant_plan (Beträge verknüpfter Einträge folgen E&A bzw. den Fachtabellen)."""
+    pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finanzen_geplant_plan.py")
+    spec = importlib.util.spec_from_file_location("finanzen_geplant_plan_gp", pfad)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _teile_aller(con):
     """(Modul, {Nummer: Teile}) der aufgeteilten Vormerkungen (Modul finanzen_geplant_teile, optional)."""
     try:
@@ -298,6 +307,8 @@ def abgleichen(con, heute=None):
     termin = _termin()
     termin.vorruecken(con)                              # erledigte/ausgelassene Termine überspringen
     benutzt, entfernt, erledigt = termin.verbraucht(con), [], set()   # jeder Umsatz nur einmal, auch über Läufe hinweg
+    plan = _plan()
+    plan.nachziehen(con)                                # Abgleich gegen den Wert des fälligen Monats
     plaene = termin.mit_ausnahmen(con, con.execute("SELECT * FROM geplant ORDER BY datum, id").fetchall())
 
     def suche(g, modus):
@@ -351,7 +362,10 @@ def abgleichen(con, heute=None):
                 """SELECT id, datum, betrag, gegenpartei, kategorie_id FROM buchungen WHERE quelle='bank' AND konto_id=? AND datum BETWEEN ? AND ?
                    AND ABS(betrag-?)<=?""",
                 (konto, ab.isoformat(), bis.isoformat(), soll, toleranz)).fetchall() if b["id"] not in benutzt]
-            if modus == "toleranz" and g["kategorie_id"]:
+            kat = plan._kategorie(con, g["id"]) if modus == "toleranz" else None
+            if kat:                                    # verknüpft: ungefährer Treffer nur mit passender Kategorie
+                kandidaten = [b for b in kandidaten if b["kategorie_id"] == kat]
+            elif modus == "toleranz" and g["kategorie_id"]:
                 # Nur gleiche oder noch fehlende Kategorie: sonst nimmt z. B. ein Sparplan (250 €) eine Kreditrate (248,90 €)
                 kandidaten = [b for b in kandidaten if not b["kategorie_id"] or b["kategorie_id"] == g["kategorie_id"]]
         # Kleingeld Plus: die Vormerkung nur gegen eine Kleingeld-Buchung, alle anderen Einträge nie gegen eine
@@ -412,6 +426,7 @@ def abgleichen(con, heute=None):
                 and (heute - _datum(g["datum"])).days > KLEINGELD_VERFALL:
             con.execute("DELETE FROM geplant WHERE id=?", (g["id"],))
             entfernt.append(g["text"])
+    plan.nachziehen(con)                                # weitergerückte Termine bekommen den Wert ihres Monats
     con.commit()
     return {"entfernt": entfernt}
 
@@ -422,7 +437,7 @@ def posten(con, konto_id, heute, ende=None):
     ende = ende or heute + dt.timedelta(days=120)
     bk = _bankkal()
     ergebnis = []
-    termin = _termin()
+    plan = _termin().plan_huelle(_plan())      # Plan bzw. Tabelle plus Ausnahmen je Termin
     for g in con.execute("SELECT * FROM geplant WHERE konto_id=? ORDER BY datum, id", (konto_id,)).fetchall():
         d = _datum(g["datum"])
         ergebnis.append((max(bk.naechster_bankarbeitstag(d), heute), g, d <= heute, d))   # Wochenende/Feiertag: nächster Bankarbeitstag
@@ -435,17 +450,8 @@ def posten(con, konto_id, heute, ende=None):
                     break
                 ergebnis.append((bk.naechster_bankarbeitstag(n), g, False, n))
                 k += 1
-    ergebnis = [(d, dict(g, betrag=b), v) for d, g, v, b in (_mit_betrag(con, termin, e) for e in ergebnis) if b is not None]
-    return ergebnis
-
-
-def _mit_betrag(con, termin, eintrag):
-    d, g, vorgemerkt, soll = eintrag
-    a = termin.ausnahme(con, "geplant", g["id"], soll)
-    betrag = g["betrag"]
-    if a:
-        betrag = None if a["weg"] else (a["betrag"] if a["betrag"] is not None else betrag)
-    return d, g, vorgemerkt, betrag
+    ergebnis = [(d, dict(g, betrag=plan.betrag_fuer(con, g, soll)), v) for d, g, v, soll in ergebnis]
+    return [e for e in ergebnis if e[1]["betrag"] is not None]   # None = erledigter, gelöschter oder leerer Termin
 
 
 def _de(d):
@@ -456,6 +462,7 @@ def uebersicht(con, heute=None):
     """Seiten für die Tabellenkarte (eine Seite). Spaltenreihenfolge: Datum (mit Knöpfen), Betrag, dann der Rest."""
     _tabelle(con)
     heute = heute or dt.date.today()
+    _plan().nachziehen(con)
     namen = {r["id"]: r["name"] for r in con.execute("SELECT id, name FROM konten")}
     zeilen = []
     bk = _bankkal()

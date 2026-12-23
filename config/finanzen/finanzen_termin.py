@@ -166,12 +166,19 @@ def _abgedeckte(serien, eintraege):
     return set(vergeben.values())
 
 
+def _rest_eintraege(con):
+    """Einträge, die nur den Rest zum Plan zeigen (geplant_plan „rest:…“): sie decken keine Serie ab."""
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='geplant_plan'").fetchone():
+        return set()
+    return {r[0] for r in con.execute("SELECT geplant_id FROM geplant_plan WHERE kategorie_id LIKE 'rest:%'")}
+
+
 def serien_anpassen(con, tage):
     """tage = {Datum: [Posten]} eines Kontos aus finanzen_tag.vorschau; verändert die Listen direkt."""
     _tabellen(con)
     serien = {r["id"]: r for r in con.execute("SELECT * FROM serien")}
     eintraege = [g for g in con.execute("SELECT * FROM geplant WHERE wiederholung > 0").fetchall()
-                 if not str(g["text"]).startswith(KLEINGELD)]
+                 if not str(g["text"]).startswith(KLEINGELD) and g["id"] not in _rest_eintraege(con)]
     vorhanden = {p.get("i") for posten in tage.values() for p in posten if p.get("a") in ("serie", "erwartet")}
     abgedeckt = _abgedeckte([s for i, s in serien.items() if i in vorhanden], eintraege)
     for d, posten in tage.items():

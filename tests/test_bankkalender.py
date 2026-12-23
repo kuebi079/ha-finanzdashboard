@@ -27,14 +27,14 @@ pruefe("Ostern 2027 = 28.3.", bk.ostersonntag(2027) == D("2027-03-28"))
 pruefe("Ostern 2028 = 16.4.", bk.ostersonntag(2028) == D("2028-04-16"))
 pruefe("Karfreitag 2027 = 26.3.", D("2027-03-26") in bk.bankfeiertage(2027))
 pruefe("Ostermontag 2026 = 6.4.", D("2026-04-06") in bk.bankfeiertage(2026))
-pruefe("sechs Bankfeiertage", len(bk.bankfeiertage(2026)) == 6)
+pruefe("sieben bankfreie Tage", len(bk.bankfeiertage(2026)) == 7)
 
 # --- Bankarbeitstag ja/nein
 pruefe("Samstag kein Bankarbeitstag", not bk.ist_bankarbeitstag(D("2026-12-19")))
 pruefe("Sonntag kein Bankarbeitstag", not bk.ist_bankarbeitstag(D("2026-12-20")))
 pruefe("1. Weihnachtstag (Fr) kein Bankarbeitstag", not bk.ist_bankarbeitstag(D("2026-12-25")))
 pruefe("Heiligabend (Do) ist Bankarbeitstag", bk.ist_bankarbeitstag(D("2026-12-24")))
-pruefe("Silvester (Do) ist Bankarbeitstag", bk.ist_bankarbeitstag(D("2026-12-31")))
+pruefe("Silvester (Do) kein Bankarbeitstag", not bk.ist_bankarbeitstag(D("2026-12-31")))
 pruefe("Neujahr 2027 (Fr) kein Bankarbeitstag", not bk.ist_bankarbeitstag(D("2027-01-01")))
 pruefe("Tag der Deutschen Einheit (Sa 3.10.2026) kein Bankarbeitstag (Samstag)", not bk.ist_bankarbeitstag(D("2026-10-03")))
 pruefe("3.10.2028 (Di) ist Bankarbeitstag (nur Landesfeiertag, kein TARGET-Tag)", bk.ist_bankarbeitstag(D("2028-10-03")))
@@ -94,8 +94,8 @@ post = {"datum": "2026-12-26", "wiederholung": 0, "anzahl": 0}
 pruefe("Sim: einmalig Sa 26.12. -> Mo 28.12.", sim._termine(post, heute, D("2027-01-31")) == [D("2026-12-28")])
 pruefe("Sim: Bargeld bleibt am 26.12.", sim._termine(post, heute, D("2027-01-31"), bank=False) == [D("2026-12-26")])
 post = {"datum": "2026-12-31", "wiederholung": 1, "anzahl": 0}
-pruefe("Sim: monatlich 31.12./31.1./28.2.", sim._termine(post, heute, D("2027-03-01")) ==
-       [D("2026-12-31"), D("2027-02-01"), D("2027-03-01")], str(sim._termine(post, heute, D("2027-03-01"))))
+pruefe("Sim: monatlich 31.12. -> 4.1./31.1./28.2.", sim._termine(post, heute, D("2027-03-01")) ==
+       [D("2027-01-04"), D("2027-02-01"), D("2027-03-01")], str(sim._termine(post, heute, D("2027-03-01"))))
 
 # --- Tagesvorschau: Serie
 serie = {"letzte": "2026-11-25", "intervall": 1, "tag": 25}
