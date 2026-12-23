@@ -212,7 +212,7 @@ views:
         <table><tr><th></th><th align="right">Plan</th><th align="right">Ist</th></tr><tr><td>Einnahmen</td><td align="right">{{ eur(state_attr(s,
         ''einnahmen'')) }}</td><td align="right">{{ eur(g.einnahme.ist) if g.einnahme is defined else ''–'' }}</td></tr><tr><td>Fixkosten & Umbuchungen</td><td
         align="right">{{ eur(state_attr(s, ''fixkosten'')) }}</td><td></td></tr><tr><td><b>Frei verfügbar</b></td><td align="right"><b>{{ eur(state_attr(s,
-        ''frei_verfuegbar'')) }}</b></td><td></td></tr><tr><td>Variable Ausgaben</td><td align="right">{{ eur(state_attr(s, ''variabel_plan''))
+        ''frei_verfuegbar'')) }}</b></td><td></td></tr><tr><td><b>Spielraum (inkl. pers. Budget)</b></td><td align="right"><b>{{ eur(state_attr(s, ''spielraum'')) }}</b></td><td></td></tr><tr><td>Variable Ausgaben</td><td align="right">{{ eur(state_attr(s, ''variabel_plan''))
         }}</td><td align="right">{{ eur(state_attr(s, ''variabel_ist'')) }}</td></tr><tr><td><b>Rest</b></td><td align="right"><b>{{ eur(state_attr(s,
         ''rest_nach_variabel'')) }}</b></td><td></td></tr></table>'
     - type: markdown
@@ -690,7 +690,8 @@ views:
       icon: mdi:calendar-week
     - type: markdown
       text_only: true
-      content: Plan = Monatsplan / 4,33. Das Ist ist aus den Buchungen vorbefüllt (Bargeld und Karte ohne Bankanbindung fehlen dort) und lässt
+      content: >-
+        Plan = Monatsplan / 4,33. Das Ist ist aus den Buchungen vorbefüllt (Bargeld und Karte ohne Bankanbindung fehlen dort) und lässt
         sich überschreiben; leeres Feld = zurück auf die Buchungen. Was in einer abgeschlossenen Woche übrig bleibt oder fehlt, verteilt sich
         gleichmäßig auf die restlichen Wochen des Monats (eine Woche gehört zu dem Monat, in dem ihr Montag liegt). Die Monatsübersicht
         zählt dagegen tagesgenau wie E&A: Wochen über die Monatsgrenze gehen nur mit ihren Tagen im Monat ein.
@@ -907,7 +908,7 @@ views:
           <summary><b>📖 2 · Ergebnis lesen</b> (tippen zum Aufklappen)</summary>
 
 
-          **Frei verfügbar** (je Monat): Einnahmen minus Fixkosten laut Plan (wie E&A), heute und mit Planspiel, dazu *Unterschied*, *Pro Woche*,
+          **Spielraum** (je Monat): Einnahmen minus Fixkosten laut Plan, ohne Abzug des persönlichen Budgets (wie E&A), heute und mit Planspiel, dazu *Unterschied*, *Pro Woche*,
           *Zum Vormonat* und *Rest nach Lebenshaltung* (nach den geplanten variablen Ausgaben).
 
 
@@ -1027,7 +1028,8 @@ views:
       icon: mdi:plus-circle-outline
     - type: markdown
       text_only: true
-      content: Mit Gegenkonto wird daraus eine Umbuchung: Bei Ausgabe geht der Betrag vom Konto zum Gegenkonto, bei Einnahme kommt er vom Gegenkonto aufs Konto. Anzahl 0 = wiederholt sich bis zum Ende des Zeitraums.
+      content: >-
+        Mit Gegenkonto wird daraus eine Umbuchung: Bei Ausgabe geht der Betrag vom Konto zum Gegenkonto, bei Einnahme kommt er vom Gegenkonto aufs Konto. Anzahl 0 = wiederholt sich bis zum Ende des Zeitraums.
         Liegt das Datum in der Vergangenheit, wirkt der Umsatz ab heute.
     - type: entities
       state_color: false
