@@ -8,7 +8,7 @@ Die Tabelle geplant_plan ordnet einem Eintrag eine Quelle zu (Spalte kategorie_i
   rest:<kategorie>   wie oben, zusätzlich abzüglich der erkannten Serien: der Eintrag zeigt nur, was E&A
                      mehr enthält als die Vorschau sonst schon zeigt (nur monatliche Einträge).
   zeile:<nummer>     Wert einer Zeile der Fachtabellen im Fälligkeitsmonat (auch quartals- oder jahresweise).
-                     „zeile:60+61+62“ = Summe mehrerer Zeilen (eine Abbuchung), „zeile:59-5.13“ = Zeile abzüglich
+                     „zeile:60+61+62“ = Summe mehrerer Zeilen (eine Abbuchung), „zeile:59-5.00“ = Zeile abzüglich
                      eines festen Anteils, den die Bank getrennt bucht.
   tabelle:<id>       Summe aller Zeilen einer Fachtabelle im Fälligkeitsmonat.
 
@@ -51,7 +51,7 @@ def _faellig(anker, intervall, datum):
 
 
 def _zeilen(angabe):
-    """„60+61-5.13“ → ([60, 61], 5.13)."""
+    """„60+61-5.00“ → ([60, 61], 5.0)."""
     teile, _, abzug = angabe.partition("-")
     return [int(t) for t in teile.split("+")], float(abzug) if abzug else 0.0
 

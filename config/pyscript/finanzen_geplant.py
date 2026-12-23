@@ -255,7 +255,7 @@ description: Ordnet alle geplanten und vorgemerkten Umsätze automatisch einer K
 def finanzen_geplant_plan(id=None, kategorie=None):
     """yaml
 name: Geplanten Umsatz mit E&A oder Fachtabelle verknüpfen
-description: Der Betrag folgt dann der Quelle. Kategorie = Plan der Kategorie (abzüglich anderer Einträge), rest:Kategorie = nur der Rest nach Einträgen und Serien, zeile:Nummer = Zeile einer Fachtabelle (60+61 = Summe, 59-5.13 = abzüglich festem Anteil), tabelle:ID = ganze Fachtabelle, leer = Verknüpfung lösen.
+description: Der Betrag folgt dann der Quelle. Kategorie = Plan der Kategorie (abzüglich anderer Einträge), rest:Kategorie = nur der Rest nach Einträgen und Serien, zeile:Nummer = Zeile einer Fachtabelle (60+61 = Summe, 59-5.00 = abzüglich festem Anteil), tabelle:ID = ganze Fachtabelle, leer = Verknüpfung lösen.
 fields:
   id: {description: "Nummer des Eintrags", selector: {number: {min: 1, max: 99999}}}
   kategorie: {description: "Kategorie, rest:Kategorie, zeile:Nummer oder tabelle:ID", selector: {text: {}}}
