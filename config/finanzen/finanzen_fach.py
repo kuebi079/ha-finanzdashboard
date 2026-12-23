@@ -531,10 +531,43 @@ def uebersicht(con, heute=None):
             "berechnet": _jetzt()}
 
 
+# Dienste, mit denen der Nutzer Tabellenwerte ändert
+AENDERT = ("wert_setzen", "avg_setzen", "auffuellen", "kopieren", "zeile_neu", "zeile_entfernen")
+
+
+def _ergebnisse(con, heute):
+    """Tabellenergebnis je (Kategorie, Jahr, Monat) für alle Monate nach dem aktuellen."""
+    _schema(con)
+    out = {}
+    for (tid,) in con.execute("SELECT id FROM fach_tabellen ORDER BY sortierung").fetchall():
+        for jahr in range(heute.year, heute.year + 4):
+            b = berechnen(con, tid, jahr)
+            for m in range(1, 13):
+                if (jahr, m) > (heute.year, heute.month):
+                    out[(b["tabelle"]["kategorie_id"], jahr, m)] = round(b["ergebnis"][m - 1], 2)
+    return out
+
+
+def mit_vorrang(con, name, *args, heute=None, **kwargs):
+    """Die letzte Änderung gilt: Monate, deren Ergebnis sich durch diese Änderung ändert, verlieren die
+    Handmarkierung aus E&A, damit plan_schreiben den Tabellenwert übernimmt."""
+    heute = heute or dt.date.today()
+    vorher = _ergebnisse(con, heute)
+    r = globals()[name](con, *args, **kwargs)
+    for (kat, jahr, m), wert in _ergebnisse(con, heute).items():
+        if abs(wert - vorher.get((kat, jahr, m), 0.0)) >= 0.005:
+            con.execute("UPDATE plan SET quelle='fach' WHERE jahr=? AND monat=? AND kategorie_id=? AND quelle='manuell'",
+                        (jahr, m, kat))
+    con.commit()
+    return r
+
+
 def ausfuehren(db_pfad, name, *args, **kwargs):
     con = sqlite3.connect(db_pfad, timeout=20)
     con.row_factory = sqlite3.Row
     try:
+        if name in AENDERT:
+            return mit_vorrang(con, name, *args, **kwargs)
         return globals()[name](con, *args, **kwargs)
     finally:
         con.close()
