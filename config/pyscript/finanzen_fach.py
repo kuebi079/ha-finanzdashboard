@@ -100,7 +100,9 @@ def _nachrechnen():
     _optionen()
     if r["geaendert"]:
         log.info(f"Finanzen-Fach: {r['geaendert']} Planwerte angepasst")
-        service.call("pyscript", "finanzen_aktualisieren")
+        service.call("pyscript", "finanzen_aktualisieren", blocking=True)
+    # Verknüpfte Vorschau-Einträge folgen auch Zeilenänderungen, die den Plan nicht ändern
+    service.call("pyscript", "finanzen_tage_aktualisieren", blocking=True)
 
 
 @time_trigger("startup")
