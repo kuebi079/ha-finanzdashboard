@@ -1,5 +1,9 @@
 # Änderungen
 
+## Unveröffentlicht
+
+- Simulator: Die App-Schnittstelle liefert je simuliertem Umsatz die Termine, damit die Kontovorschau sie einzeln zeigen kann.
+
 ## Dezember 2026 (Vorschau folgt E&A und Fachtabellen)
 
 - **Verknüpfte Einträge:** `pyscript.finanzen_geplant_plan` koppelt einen geplanten Eintrag an den Plan einer Kategorie (abzüglich der anderen Einträge derselben Kategorie und desselben Kontos), an den Rest nach Einträgen und Serien (`rest:Kategorie`) oder an eine Zeile einer Fachtabelle (`zeile:Nummer`, auch jährlich). Planwert 0: der Termin erscheint nicht.

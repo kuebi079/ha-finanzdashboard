@@ -558,7 +558,8 @@ def simulation(con, heute=None, tage=TAGE):
                        "konto": namen.get(p["konto_id"], p["konto_id"]),
                        "gegen": namen.get(p["gegen_id"], p["gegen_id"] or ""), "text": p["text"] or "",
                        "betrag": p["betrag"], "wiederholung": WIEDERHOLUNG_NAME.get(p["wiederholung"], ""),
-                       "anzahl": p["anzahl"], "termine": len(termine)})
+                       "anzahl": p["anzahl"], "termine": len(termine),
+                       "daten": [d.isoformat() for d in termine]})
     anz = {}
     for p in posten:
         anz[p["szenario"]] = anz.get(p["szenario"], 0) + 1
