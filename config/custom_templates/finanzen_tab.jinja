@@ -25,6 +25,9 @@
 {%- for z in zeilen %}{% if z.gruppe not in ['variabel', 'umbuchung'] and not (jahr | int == 2026 and z.summe_plan == 0) %}{{ ea_zeile(z.name, z.plan, eur2(z.summe_plan), false, false, (jahr ~ '|' ~ ziele[z.id]) if ziele[z.id] is defined else '') }}{% endif %}{% endfor -%}
 {{ ea_zeile('Summe fixe Ausgaben', k.fixkosten, summe2(k.fixkosten), true) }}
 {{- ea_zeile('Aus Gehalt frei verfügbar', k.frei_verfuegbar, summe2(k.frei_verfuegbar), true) }}
+{%- if k.spielraum is defined %}
+{{- ea_zeile('Spielraum nach Fixkosten (inkl. persönliches Budget)', k.spielraum, summe2(k.spielraum), true) }}
+{%- endif %}
 {{- ea_zeile('Wochenbudget', k.wochenbudget, '', false, true) }}
 {%- for z in zeilen %}{% if z.gruppe in ['variabel'] and z.summe_plan %}{{ ea_zeile(z.name ~ ' (pro Woche)', pro_woche(z.plan) | from_json, '', false, true) }}{% endif %}{% endfor -%}
 {{ ea_zeile('Variable Ausgaben pro Woche', pro_woche(k.variabel_plan) | from_json, '', true, true) }}

@@ -7,6 +7,8 @@
 **Beim Update beachten:** Vorher Datenbank sichern. Neu `finanzen/finanzen_geplant_plan.py`, geändert `finanzen/finanzen_geplant.py`, `finanzen/finanzen_termin.py` und `pyscript/finanzen_geplant.py`, danach `pyscript.reload` mit `global_ctx: "*"`. Test: `tests/test_plan.py`.
 - Wer in einer Fachtabelle einen Wert ändert, überschreibt damit auch von Hand gesetzte E&A-Zellen der betroffenen Monate.
 - Eine Vorschau-Zeile kann der Summe mehrerer Tabellenzeilen, einer ganzen Tabelle oder einer Zeile abzüglich eines festen Anteils folgen.
+- Regelmäßige Abbuchungen zum Monatsletzten (Ultimo) werden erkannt und auf den letzten Bankarbeitstag zurückgelegt statt vorwärts.
+- E&A zeigt je Monat den Spielraum nach Fixkosten (das persönliche Budget zählt dazu, variable Ausgaben sind noch nicht abgezogen).
 
 ## Dezember 2026 (Einzelne Termine korrigieren)
 
