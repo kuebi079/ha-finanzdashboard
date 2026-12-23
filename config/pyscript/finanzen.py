@@ -112,7 +112,7 @@ def _sensoren_schreiben(bild):
 
     # Aktueller Monat: frei verfügbar nach variablen Ausgaben
     akt = bild["aktueller_monat"]
-    rest = _eur(akt["frei_verfuegbar"] - akt["variabel_ist"])
+    rest = _eur(akt["spielraum"] - akt["variabel_ist"])
     state.set("sensor.finanzen_frei_verfuegbar", rest,
               {**basis, "friendly_name": "Frei verfügbar (dieser Monat)", "icon": "mdi:cash-check",
                "monat": akt["titel"], "frei_laut_plan": akt["frei_verfuegbar"], "spielraum": akt["spielraum"],

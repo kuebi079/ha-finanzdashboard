@@ -9,6 +9,7 @@
 - Eine Vorschau-Zeile kann der Summe mehrerer Tabellenzeilen, einer ganzen Tabelle oder einer Zeile abzüglich eines festen Anteils folgen.
 - Regelmäßige Abbuchungen zum Monatsletzten (Ultimo) werden erkannt und auf den letzten Bankarbeitstag zurückgelegt statt vorwärts.
 - **Silvester:** Der 31.12. zählt nicht mehr als Bankarbeitstag (laut ING-Preisverzeichnis kein Geschäftstag). Das ersetzt die frühere Angabe im Eintrag zum Bankkalender.
+- **Frei verfügbar und Planspiel:** Die Kachel „Frei verfügbar (Monat)“ und das Planspiel rechnen ebenfalls ab dem Spielraum.
 - **Rest nach variablen Ausgaben:** Wochenbudget und Rest rechnen ab dem Spielraum (inkl. persönliches Budget), nicht mehr ab „frei verfügbar“.
 - E&A zeigt je Monat den Spielraum nach Fixkosten (das persönliche Budget zählt dazu, variable Ausgaben sind noch nicht abgezogen).
 

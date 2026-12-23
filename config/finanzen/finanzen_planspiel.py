@@ -10,7 +10,7 @@ eigenen Tabelle "planspiel_eintrag". Gerechnet wird im Speicher mit denselben Re
 Im Planspiel neu angelegte Positionen erscheinen mit dem Zusatz "(Planspiel)" in der Positionsliste und lassen sich weiter ändern.
 Der Unterschied je Monat (Ergebnis der Tabelle mit minus ohne Planspiel) wird auf den Plan der Kategorie der Tabelle gelegt.
 Für Kategorien ohne Tabelle (z. B. Gehalt, Kredite, variable Ausgaben) gibt es den Eintrag „Weitere Kategorien (ohne Tabelle)“.
-Ergebnis: frei laut Plan (Einnahmen minus Fixkosten, wie E&A), Gesamtausgaben, betroffene Tabellen, Liste der Änderungen.
+Ergebnis: Spielraum laut Plan (Einnahmen minus Fixkosten, ohne Abzug des persönlichen Budgets), Gesamtausgaben, betroffene Tabellen, Liste der Änderungen.
 """
 import calendar
 import datetime as dt
@@ -318,6 +318,12 @@ def _summen(plan, gruppen, kern):
     return ein, fix, var
 
 
+def _spielraum(plan, gruppen, kern):
+    """Einnahmen minus Fixkosten; das persönliche Budget zählt zum Spielraum und wird nicht abgezogen."""
+    ein, fix, _var = _summen(plan, gruppen, kern)
+    return round(ein - fix + sum(plan.get(k) or 0 for k in kern.SPIELRAUM_KATEGORIEN), 2)
+
+
 def _zeitraum(e):
     if e["bis"] >= LAST:
         return f"ab {_kurz(e['ab'])}"
@@ -382,13 +388,12 @@ def rechnen(con, heute=None):
     zf, zg = [], []
     sf = {"heute": 0.0, "sim": 0.0}
     sg = {"fh": 0.0, "fs": 0.0, "gh": 0.0, "gs": 0.0}
-    eh, fh0, _v0 = kennzahlen(basis[start - 1])
-    vor = round(eh - fh0, 2)
+    vor = _spielraum(basis[start - 1], gruppen, kern)
     for idx in range(start, start + 12):
         j, m = _jm(idx)
         eh, fh, vh = kennzahlen(basis[idx])
         es_, fs, vs = kennzahlen(sim[idx])
-        frei_h, frei_s = round(eh - fh, 2), round(es_ - fs, 2)
+        frei_h, frei_s = _spielraum(basis[idx], gruppen, kern), _spielraum(sim[idx], gruppen, kern)
         wochen = calendar.monthrange(j, m)[1] / 7.0
         zf.append({"monat": _monatsname(idx), "heute": frei_h, "sim": frei_s, "diff": round(frei_s - frei_h, 2),
                    "woche": round(frei_s / wochen, 2), "vormonat": round(frei_s - vor, 2), "rest": round(frei_s - vs, 2)})
@@ -406,15 +411,15 @@ def rechnen(con, heute=None):
     hinweis_basis = ("Das Planspiel ändert nichts am echten Plan, an den Tabellen oder am Wochenbudget. Wie in den Tabellen wirken "
                      "Änderungen erst ab dem Folgemonat. ")
     frei = {
-        "tab": "Frei verfügbar", "titel": f"Planspiel mit {nt} – frei laut Plan je Monat",
-        "hinweis": ("„Frei laut Plan“ = Einnahmen minus Fixkosten laut Plan, wie in E&A: das Geld, das für die Lebenshaltung bleibt. "
+        "tab": "Spielraum", "titel": f"Planspiel mit {nt} – Spielraum laut Plan je Monat",
+        "hinweis": ("„Spielraum“ = Einnahmen minus Fixkosten laut Plan, ohne Abzug des persönlichen Budgets (wie in E&A): das Geld, das für Lebenshaltung und Persönliches bleibt. "
                     "„Pro Woche“ = Planspiel-Wert geteilt durch die Wochen des Monats. „Zum Vormonat“ vergleicht den Planspiel-Wert mit dem "
                     "Vormonat (im ersten Monat mit dem echten Vormonat). „Rest nach Lebenshaltung“ zieht zusätzlich die geplanten "
                     "variablen Ausgaben ab. ") + hinweis_basis,
         "spalten": [
             {"k": "monat", "t": "Monat", "w": "name", "fmt": "text"},
-            {"k": "heute", "t": "Frei laut Plan heute", "fmt": "eur0"},
-            {"k": "sim", "t": "Frei mit Planspiel", "fmt": "eur0"},
+            {"k": "heute", "t": "Spielraum heute", "fmt": "eur0"},
+            {"k": "sim", "t": "Spielraum mit Planspiel", "fmt": "eur0"},
             {"k": "diff", "t": "Unterschied", "fmt": "eur0", "color": "diff"},
             {"k": "woche", "t": "Pro Woche mit Planspiel", "fmt": "eur0"},
             {"k": "vormonat", "t": "Zum Vormonat", "fmt": "eur0", "color": "diff"},
