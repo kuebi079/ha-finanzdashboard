@@ -533,7 +533,7 @@ def monatsdetail(con, jahr, monat, prog=None):
         "spielraum": round(ein - fix + sum(plan.get(k) or 0 for k in SPIELRAUM_KATEGORIEN), 2),
         "variabel_plan": round(var_plan, 2),
         "variabel_ist": round(var_ist, 2),
-        "rest_nach_variabel": round(ein - fix - var_plan, 2),
+        "rest_nach_variabel": round(ein - fix + sum(plan.get(k) or 0 for k in SPIELRAUM_KATEGORIEN) - var_plan, 2),
         "gruppen": {g: {"name": GRUPPEN_NAMEN.get(g, g), "plan": round(v["plan"], 2),
                         "ist": round(v["ist"], 2)} for g, v in gruppen.items()},
         "kategorien": zeilen,
@@ -579,9 +579,9 @@ def ea_jahr(con, jahr):
         "zeilen": liste,
         "kennzahlen": {
             "einnahmen": ein, "fixkosten": fix, "frei_verfuegbar": frei, "spielraum": spielraum,
-            "wochenbudget": [round(x / 4.33, 2) for x in frei],
+            "wochenbudget": [round(x / 4.33, 2) for x in spielraum],
             "variabel_plan": var,
-            "rest": [round(f - v, 2) for f, v in zip(frei, var)],
+            "rest": [round(s - v, 2) for s, v in zip(spielraum, var)],
         },
     }
 
