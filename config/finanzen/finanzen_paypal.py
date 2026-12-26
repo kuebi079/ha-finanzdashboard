@@ -12,6 +12,7 @@ import datetime as dt
 import importlib.util
 import json
 import os
+import re
 import secrets
 import sqlite3
 
@@ -22,6 +23,7 @@ MODUS_TEXT = {"Sofort bezahlt": "sofort", "In 30 Tagen": "30tage", "Ratenkauf": 
               "Noch offen": "offen", "Bereits abgebucht": "bezahlt"}
 DEBUG_DATEI = "/config/finanzen/pp_debug.json"
 FENSTER_TAGE = 60
+BELASTUNG_NACH = 2   # Bankarbeitstage zwischen Auslösung der PayPal-Lastschrift und Belastung auf dem Girokonto
 
 
 class PayPalFehler(ValueError):
@@ -34,6 +36,40 @@ def _bank():
     modul = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modul)
     return modul
+
+
+def belastungstag(termin):
+    """Tag, an dem die am Termin ausgelöste PayPal-Lastschrift belastet wird: BELASTUNG_NACH Bankarbeitstage später,
+    nie an Wochenende oder Bankfeiertag."""
+    pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "finanzen_bankkalender.py")
+    spec = importlib.util.spec_from_file_location("finanzen_bankkalender_pp", pfad)
+    modul = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modul)
+    return modul.naechster_bankarbeitstag(modul.bankarbeitstage_plus(termin, BELASTUNG_NACH))
+
+
+def _termin(datum, i):
+    """Auslösetag der Lastschrift: 30 Tage nach der Zahlung, bei Raten je Monat weiter."""
+    return _monat_plus(dt.date.fromisoformat(datum) + dt.timedelta(days=30), i)
+
+
+def termine_anpassen(con, heute=None):
+    """Schon angelegte Folgebuchungen auf den Belastungstag rücken (nur ab heute; mehrfach aufrufbar)."""
+    _schema(con)
+    heute = heute or dt.date.today()
+    n = 0
+    for z in con.execute("SELECT * FROM paypal WHERE modus IN ('30tage', 'rate') AND buchung_ids IS NOT NULL").fetchall():
+        for i in [int(x) for x in z["buchung_ids"].split(",") if x]:
+            b = con.execute("SELECT datum, verwendungszweck FROM buchungen WHERE id=? AND quelle='manuell'", (i,)).fetchone()
+            if not b:
+                continue
+            rate = re.match(r"PayPal Rate (\d+)/", b["verwendungszweck"] or "")
+            neu = belastungstag(_termin(z["datum"], int(rate.group(1)) - 1 if rate else 0))
+            if neu >= heute and neu.isoformat() != b["datum"]:
+                con.execute("UPDATE buchungen SET datum=? WHERE id=?", (neu.isoformat(), i))
+                n += 1
+    con.commit()
+    return {"verschoben": n}
 
 
 def _schema(con):
@@ -156,7 +192,7 @@ def automatisch(con):
                 markiert += 1
                 break
     con.commit()
-    return {"ignoriert": ign, "bezahlt": markiert}
+    return {"ignoriert": ign, "bezahlt": markiert, **termine_anpassen(con)}
 
 
 def abrufen(con, heute=None):
@@ -220,13 +256,12 @@ def zahlungsart_setzen(con, pid, modus, raten=1, heute=None):
     _alte_buchungen_entfernen(con, z)
     ids, erste = [], None
     if modus in ("30tage", "rate") and z["betrag"] < 0:
-        start = dt.date.fromisoformat(z["datum"]) + dt.timedelta(days=30)
         n = 1 if modus == "30tage" else raten
         gesamt = round(z["betrag"], 2)
         rate = round(gesamt / n, 2)
         b = _bank()
         for i in range(n):
-            tag = start if modus == "30tage" else _monat_plus(start, i)
+            tag = belastungstag(_termin(z["datum"], i))
             betrag = rate if i < n - 1 else round(gesamt - rate * (n - 1), 2)
             if tag < heute:
                 continue
