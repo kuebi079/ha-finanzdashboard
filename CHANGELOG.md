@@ -1,5 +1,9 @@
 # Änderungen
 
+## Dezember 2026 (Gehalt am letzten Bankarbeitstag)
+
+- Die Gehaltsserie (Kategorie „Gehalt“, monatlich, ab dem 20.) wird immer am letzten Bankarbeitstag des Monats erwartet, nicht mehr am mittleren Zahltag mit Vorrücken aufs Wochenende.
+
 ## Dezember 2026 (PayPal: Belastung nach der Lastschrift)
 
 - Folgebuchungen aus „In 30 Tagen“ und „Ratenkauf“ liegen nicht mehr auf dem Auslösetag der Lastschrift, sondern 2 Bankarbeitstage danach (`BELASTUNG_NACH` in `finanzen_paypal.py`), also nie an Wochenende oder Bankfeiertag. Schon angelegte Folgebuchungen ab heute rückt der nächste PayPal-Abruf nach.

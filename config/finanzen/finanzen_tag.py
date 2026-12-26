@@ -184,6 +184,7 @@ def serien_erkennen(con):
     platzhalter = ",".join("?" for _ in KONTO_TYPEN)
     konten = [r["id"] for r in con.execute(f"SELECT id FROM konten WHERE typ IN ({platzhalter})", KONTO_TYPEN)]
     neu, aktualisiert = 0, 0
+    gehalt = {r[0] for r in con.execute("SELECT id FROM kategorien WHERE name=?", (GEHALT_KATEGORIE,))}
     for konto in konten:
         zeilen = con.execute(
             """SELECT datum, betrag, gegenpartei, verwendungszweck, kategorie_id FROM buchungen
@@ -201,6 +202,8 @@ def serien_erkennen(con):
                 s = _serie_aus(teil)
                 if not s:
                     continue
+                if vorzeichen > 0 and s["intervall"] == 1 and s["tag"] >= GEHALT_AB_TAG and s["kategorie_id"] in gehalt:
+                    s["tag"] = ULTIMO   # Gehalt: immer am letzten Bankarbeitstag des Monats erwartet
                 vorhanden = None
                 for r in con.execute("SELECT * FROM serien WHERE konto_id=? AND vorzeichen=?", (konto, vorzeichen)):
                     if (_norm(r["schluessel"]) or r["schluessel"]) != schluessel:
