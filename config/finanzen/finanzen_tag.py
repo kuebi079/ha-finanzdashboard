@@ -61,6 +61,7 @@ def _plus_monate(datum, n, tag):
 
 
 ULTIMO = 31   # Serien-Tag „letzter Bankarbeitstag des Monats“
+VORLETZT = 32 # Serien-Tag „vorletzter Arbeitstag des Monats“ (Gehalt)
 ULTIMO_BELEGE = 3
 
 
@@ -71,6 +72,20 @@ def _ultimo(jahr, monat):
     while not bk.ist_bankarbeitstag(d):
         d -= dt.timedelta(days=1)
     return d
+
+
+def _vorletzter(jahr, monat):
+    """Gehaltstermin: vorletzter Arbeitstag des Monats.  Anders als im Zahlungsverkehr zählt Silvester als
+    Arbeitstag mit (Gehalt Dezember 2026 kam am 30.12.)."""
+    bk = _bankkal()
+    d = dt.date(jahr, monat, calendar.monthrange(jahr, monat)[1])
+    gefunden = 0
+    while True:
+        if bk.ist_bankarbeitstag(d) or (d.month == 12 and d.day == 31 and d.weekday() < 5):
+            gefunden += 1
+            if gefunden == 2:
+                return d
+        d -= dt.timedelta(days=1)
 
 
 def _norm(text):
@@ -203,7 +218,7 @@ def serien_erkennen(con):
                 if not s:
                     continue
                 if vorzeichen > 0 and s["intervall"] == 1 and s["tag"] >= GEHALT_AB_TAG and s["kategorie_id"] in gehalt:
-                    s["tag"] = ULTIMO   # Gehalt: immer am letzten Bankarbeitstag des Monats erwartet
+                    s["tag"] = VORLETZT   # Gehalt: am vorletzten Arbeitstag des Monats erwartet (lieber früh als spät)
                 vorhanden = None
                 for r in con.execute("SELECT * FROM serien WHERE konto_id=? AND vorzeichen=?", (konto, vorzeichen)):
                     if (_norm(r["schluessel"]) or r["schluessel"]) != schluessel:
@@ -387,6 +402,8 @@ def _naechste_vorkommen(serie, heute, ende):
             break
         if m > 0 and tag == ULTIMO:
             d = _ultimo(d.year, d.month)     # Ultimo-Abbuchung rückt zurück, nicht vor
+        elif m > 0 and tag == VORLETZT:
+            d = _vorletzter(d.year, d.month)
         else:
             d = bk.naechster_bankarbeitstag(d)   # Wochenende/Bankfeiertag: Bank bucht am nächsten Bankarbeitstag
         if d > ende:

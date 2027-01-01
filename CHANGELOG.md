@@ -1,5 +1,9 @@
 # Änderungen
 
+## Januar 2027 (Gehalt am vorletzten Arbeitstag)
+
+- Die Gehaltsserie wird am vorletzten Arbeitstag des Monats erwartet statt am letzten Bankarbeitstag: lieber einen Tag zu früh als zu spät. Silvester zählt dabei als Arbeitstag. Bleibt der Eingang aus, steht er bis zu drei Tage lang als heute erwartet in der Vorschau.
+
 ## Dezember 2026 (Gehalt am letzten Bankarbeitstag)
 
 - Die Gehaltsserie (Kategorie „Gehalt“, monatlich, ab dem 20.) wird immer am letzten Bankarbeitstag des Monats erwartet, nicht mehr am mittleren Zahltag mit Vorrücken aufs Wochenende.

@@ -1,4 +1,4 @@
-"""Gehaltsserie liegt auf dem letzten Bankarbeitstag.  Aufruf: python3 tests/test_gehalt_ultimo.py config/finanzen"""
+"""Gehaltsserie liegt auf dem vorletzten Arbeitstag.  Aufruf: python3 tests/test_gehalt_termin.py config/finanzen"""
 import datetime as dt
 import sqlite3
 import sys
@@ -32,9 +32,12 @@ for datum in ("2026-07-29", "2026-08-28", "2026-09-29", "2026-10-29", "2026-11-2
                     "VALUES (?, 'giro', ?, ?, ?, 'bank')", (datum, betrag, partei, kat))
 tag.serien_erkennen(con)
 serien = {r["name"]: r for r in con.execute("SELECT * FROM serien")}
-pruefe("Gehalt: Serien-Tag = Ultimo", serien["Beispiel AG"]["tag"] == tag.ULTIMO, serien["Beispiel AG"]["tag"])
+pruefe("Gehalt: Serien-Tag = vorletzter Arbeitstag", serien["Beispiel AG"]["tag"] == tag.VORLETZT, serien["Beispiel AG"]["tag"])
 pruefe("andere Eingänge bleiben", serien["Muster Miete"]["tag"] == 29, serien["Muster Miete"]["tag"])
 termine = [d for d, _ in tag._naechste_vorkommen(serien["Beispiel AG"], D("2026-12-01"), D("2027-04-05"))]
-pruefe("Dez 30.12., Jan 29.01., Feb 26.02., Mär 31.03.",
-       termine == [D("2026-12-30"), D("2027-01-29"), D("2027-02-26"), D("2027-03-31")], str(termine))
+pruefe("Dez 30.12., Jan 28.01., Feb 25.02., Mär 30.03.",
+       termine == [D("2026-12-30"), D("2027-01-28"), D("2027-02-25"), D("2027-03-30")], str(termine))
+for monat, soll in (((2027, 5), "2027-05-28"), ((2027, 12), "2027-12-30"), ((2028, 12), "2028-12-28"),
+                    ((2029, 3), "2029-03-28")):   # März 2029: Karfreitag 30.3.
+    pruefe(f"vorletzter Arbeitstag {monat}", tag._vorletzter(*monat) == D(soll), str(tag._vorletzter(*monat)))
 sys.exit(1 if FEHLER else 0)
